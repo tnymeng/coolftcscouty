@@ -1,0 +1,30 @@
+Xcode 26.6
+Build version 17F113
+commit: bc39591eed6f045ad3533ef6710b117b34933133
+build: success
+swift files compiled: 44
+
+2026-11-30 22:11:32.003 appintentsmetadataprocessor[2483:11005] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+warning: ONLY_ACTIVE_ARCH=YES requested with multiple ARCHS and no active architecture could be computed; building for all applicable architectures (in target 'PitScout' from project 'PitScout')
+
+** BUILD SUCCEEDED **
+
+simulator: success
+app: ios/build/Debug-iphonesimulator/PitScout.app
+device:     iPhone 17 Pro (7F81FA48-EEA2-44A5-AC62-55FB6DDF82EA) (Shutdown) 
+01-home: running
+02-rankings: running
+03-events: running
+04-map: running
+05-team: running
+06-event: running
+07-match: running
+08-pit: running
+09-pit-team: running
+10-map-ontario: running
+11-rankings-texas: running
+no crash reports
+
+faults:
+Timestamp               Ty Process[PID:TID]
+2026-11-30 22:23:01.480 F  PitScout[19147:e2f8] [com.apple.renderbox:error] building pipeline primitive_coverage-emba5dba7feba4 took 0.651940 seconds
