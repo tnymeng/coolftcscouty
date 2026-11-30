@@ -42,10 +42,11 @@ struct RootView: View {
 
     /// Launch arguments used by the automated simulator check (and handy for testing):
     /// -startTab rankings|events|map|pit, -startRoute team:N | event:S:CODE | match:S:CODE:ID | pitTeam:N,
-    /// -pitEvent CODE -pitSeason S, -myTeam N
+    /// -pitEvent CODE -pitSeason S, -myTeam N, -region CODE
     private func applyLaunchOptions() {
         let d = UserDefaults.standard
         if let n = d.string(forKey: "myTeam").flatMap(Int.init) { store.myTeam = n }
+        if let r = d.string(forKey: "region"), Regions.all.contains(r) { store.region = r }
         if let code = d.string(forKey: "pitEvent") {
             let s = d.string(forKey: "pitSeason").flatMap(Int.init) ?? store.season
             store.pitEvent = PitEventRef(season: s, code: code, name: code)

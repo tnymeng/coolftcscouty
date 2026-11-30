@@ -136,16 +136,24 @@ struct MapScreen: View {
         if Task.isCancelled { return }
         progress = 1
         status = "\(placed) teams in \(pins.count) cities\(unplaced > 0 ? " · \(unplaced) couldn’t be placed" : "")"
-        position = fitRegion(pins.map(\.coord)).map { MapCameraPosition.region($0) } ?? .automatic
+        position = fitRegion(pins).map { MapCameraPosition.region($0) } ?? .automatic
     }
 
-    /// Camera region that shows every pin (handles the whole world).
-    func fitRegion(_ cs: [Coord]) -> MKCoordinateRegion? {
-        guard let minLat = cs.map(\.lat).min(), let maxLat = cs.map(\.lat).max(),
-              let minLon = cs.map(\.lon).min(), let maxLon = cs.map(\.lon).max() else { return nil }
-        let span = MKCoordinateSpan(latitudeDelta: Swift.min(170, Swift.max(0.4, (maxLat - minLat) * 1.3)),
-                                    longitudeDelta: Swift.min(360, Swift.max(0.4, (maxLon - minLon) * 1.3)))
-        return MKCoordinateRegion(center: .init(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2), span: span)
+    /// Camera region centred on where most teams are: weighted by team count, using the
+    /// 10th–90th percentile so a few far-away teams don't push the view into an ocean.
+    /// (Worldwide spreads can't fit a portrait screen; outliers are a pan away.)
+    func fitRegion(_ pins: [CityPin]) -> MKCoordinateRegion? {
+        var lats: [Double] = [], lons: [Double] = []
+        for p in pins { for _ in p.teams { lats.append(p.coord.lat); lons.append(p.coord.lon) } }
+        guard !lats.isEmpty else { return nil }
+        lats.sort(); lons.sort()
+        func q(_ a: [Double], _ f: Double) -> Double { a[Swift.min(a.count - 1, Swift.max(0, Int(Double(a.count - 1) * f)))] }
+        let small = lats.count < 12
+        let lat0 = small ? lats.first! : q(lats, 0.1), lat1 = small ? lats.last! : q(lats, 0.9)
+        let lon0 = small ? lons.first! : q(lons, 0.1), lon1 = small ? lons.last! : q(lons, 0.9)
+        let span = MKCoordinateSpan(latitudeDelta: Swift.min(140, Swift.max(0.5, (lat1 - lat0) * 1.5)),
+                                    longitudeDelta: Swift.min(300, Swift.max(0.5, (lon1 - lon0) * 1.5)))
+        return MKCoordinateRegion(center: .init(latitude: small ? (lat0 + lat1) / 2 : q(lats, 0.5), longitude: small ? (lon0 + lon1) / 2 : q(lons, 0.5)), span: span)
     }
 }
 

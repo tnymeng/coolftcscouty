@@ -62,6 +62,8 @@ jobs:
           run 07-match 14 -startRoute match:2026:USTXCECAM1:3
           run 08-pit 14 -startTab pit -pitEvent USTXCECAM1 -pitSeason 2026 -myTeam 21438
           run 09-pit-team 14 -startRoute pitTeam:30030 -pitEvent USTXCECAM1 -pitSeason 2026
+          run 10-map-ontario 40 -startTab map -region CAON
+          run 11-rankings-texas 16 -startTab rankings -region USTX
           xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "PitScout" AND messageType == fault' 2>/dev/null | tail -40 > faults.txt || true
           ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i pitscout >> smoke.txt || echo "no crash reports" >> smoke.txt
 
