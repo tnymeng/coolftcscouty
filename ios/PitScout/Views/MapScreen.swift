@@ -136,24 +136,27 @@ struct MapScreen: View {
         if Task.isCancelled { return }
         progress = 1
         status = "\(placed) teams in \(pins.count) cities\(unplaced > 0 ? " · \(unplaced) couldn’t be placed" : "")"
-        position = fitRegion(pins).map { MapCameraPosition.region($0) } ?? .automatic
+        position = fitRegion(pins, trim: Regions.broad.contains(region) ? 0.1 : 0.02).map { MapCameraPosition.region($0) } ?? .automatic
     }
 
-    /// Camera region centred on where most teams are: weighted by team count, using the
-    /// 10th–90th percentile so a few far-away teams don't push the view into an ocean.
-    /// (Worldwide spreads can't fit a portrait screen; outliers are a pan away.)
-    func fitRegion(_ pins: [CityPin]) -> MKCoordinateRegion? {
+    /// Camera region around where the teams are, weighted by team count. `trim` drops that share
+    /// of teams at each edge: 10% worldwide (a world spread can't fit a portrait screen), 2% for one
+    /// region (only stragglers, e.g. an Ontario-region team based in Calgary). Outliers are a pan away.
+    func fitRegion(_ pins: [CityPin], trim: Double) -> MKCoordinateRegion? {
         var lats: [Double] = [], lons: [Double] = []
         for p in pins { for _ in p.teams { lats.append(p.coord.lat); lons.append(p.coord.lon) } }
         guard !lats.isEmpty else { return nil }
         lats.sort(); lons.sort()
         func q(_ a: [Double], _ f: Double) -> Double { a[Swift.min(a.count - 1, Swift.max(0, Int(Double(a.count - 1) * f)))] }
         let small = lats.count < 12
-        let lat0 = small ? lats.first! : q(lats, 0.1), lat1 = small ? lats.last! : q(lats, 0.9)
-        let lon0 = small ? lons.first! : q(lons, 0.1), lon1 = small ? lons.last! : q(lons, 0.9)
-        let span = MKCoordinateSpan(latitudeDelta: Swift.min(140, Swift.max(0.5, (lat1 - lat0) * 1.5)),
-                                    longitudeDelta: Swift.min(300, Swift.max(0.5, (lon1 - lon0) * 1.5)))
-        return MKCoordinateRegion(center: .init(latitude: small ? (lat0 + lat1) / 2 : q(lats, 0.5), longitude: small ? (lon0 + lon1) / 2 : q(lons, 0.5)), span: span)
+        let lat0 = small ? lats.first! : q(lats, trim), lat1 = small ? lats.last! : q(lats, 1 - trim)
+        let lon0 = small ? lons.first! : q(lons, trim), lon1 = small ? lons.last! : q(lons, 1 - trim)
+        let span = MKCoordinateSpan(latitudeDelta: Swift.min(140, Swift.max(0.5, (lat1 - lat0) * 1.4)),
+                                    longitudeDelta: Swift.min(300, Swift.max(0.5, (lon1 - lon0) * 1.4)))
+        // Worldwide: centre on the median team so the view lands where most teams are.
+        let center = trim >= 0.1 && !small ? CLLocationCoordinate2D(latitude: q(lats, 0.5), longitude: q(lons, 0.5))
+                                           : CLLocationCoordinate2D(latitude: (lat0 + lat1) / 2, longitude: (lon0 + lon1) / 2)
+        return MKCoordinateRegion(center: center, span: span)
     }
 }
 
