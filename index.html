@@ -518,6 +518,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     awards(season:$s){type} events(season:$s){eventCode}}}`;
   const searchQuery = `query($q:String!,$r:RegionOption){teamsSearch(searchText:$q,region:$r,limit:12){number name location{city state country}}}`;
   const regionTeamsQuery = `query($r:RegionOption){teamsSearch(region:$r){number name location{city state country}}}`;
+  const regionEntriesQuery = `query($s:Int!,$r:RegionOption){eventsSearch(season:$s,region:$r){code teams{teamNumber team{name location{city state country}}}}}`;
   const rankQuery = (s) => `query($s:Int!,$r:RegionOption,$k:Int!){tepRecords(season:$s,region:$r,skip:$k,take:50,sortBy:"opr.totalPointsNp",sortDir:Desc){count data{data{teamNumber eventCode event{name start} team{name location{city state country}} stats{... on TeamEventStats${s}{rank wins losses ties qualMatchesPlayed opr{totalPointsNp autoPoints dcPoints} avg{totalPointsNp} max{totalPointsNp}}}}}}}`;
   const eventsQuery = `query($s:Int!,$r:RegionOption,$t:EventTypeOption){eventsSearch(season:$s,region:$r,type:$t,limit:3000){code name start end type started ongoing finished remote location{city state country}}}`;
   const teamEventsQuery = `query($n:Int!,$s:Int!){teamByNumber(number:$n){number name events(season:$s){eventCode event{code name start end type started ongoing finished remote location{city state country}}}}}`;
@@ -1178,14 +1179,36 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
       if (!r.ok) throw new Error("geocoder HTTP " + r.status);
       return (await r.json()).results || [];
     }
-    return [];
+    throw new Error("geocoder unreachable"); // temporary: don't remember this as "not found"
   }
+  // Second opinion for suburbs and former towns the first geocoder doesn't know (e.g. North York, ON).
+  let photonChain = Promise.resolve();
+  function photonSearch(text) {
+    const run = async () => {
+      const u = "https://photon.komoot.io/api/?limit=5&lang=en&q=" + encodeURIComponent(text);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        let r;
+        try { r = await fetch(u); } catch { await new Promise((res) => setTimeout(res, 1200 * (attempt + 1))); continue; }
+        if (r.status === 429) { await new Promise((res) => setTimeout(res, 1500 * (attempt + 1))); continue; }
+        if (!r.ok) throw new Error("photon HTTP " + r.status);
+        await new Promise((res) => setTimeout(res, 350)); // be gentle: one request at a time
+        return (await r.json()).features || [];
+      }
+      throw new Error("photon unreachable");
+    };
+    const p = photonChain.then(run, run);
+    photonChain = p.catch(() => {});
+    return p;
+  }
+  const PLACE_KINDS = /^(city|town|village|hamlet|suburb|borough|quarter|neighbourhood|locality|municipality|administrative|district|county)$/;
   function geocode(loc) {
     if (!loc || !loc.city && !loc.state && !loc.country) return Promise.resolve(null);
     const key = geoKey(loc);
     if (geoMem.has(key)) return geoMem.get(key);
-    const stored = store.get("geo:" + key, undefined);
-    if (stored !== undefined) { const p = Promise.resolve(stored || null); geoMem.set(key, p); return p; }
+    // v2 cache: places are kept; "not found" is retried after 3 days (older builds cached failures forever)
+    const stored = store.get("geo2:" + key, undefined);
+    if (Array.isArray(stored)) { const p = Promise.resolve(stored); geoMem.set(key, p); return p; }
+    if (stored && stored.miss && Date.now() - stored.miss < 3 * 864e5) { const p = Promise.resolve(null); geoMem.set(key, p); return p; }
     const p = (async () => {
       const cc = countryCode(loc.country);
       const st = String(loc.state || "").trim().toUpperCase();
@@ -1204,11 +1227,24 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
         const hit = pick(await omSearch(v, cc));
         if (hit) return hit;
       }
+      // Fallback: Photon (OpenStreetMap) knows suburbs and amalgamated towns like Kanata, Nepean or North York.
+      const region = adminName || (st.length > 1 ? st : "");
+      const feats = await photonSearch([variants[0] || raw, region, loc.country === "USA" ? "United States" : loc.country].filter(Boolean).join(", "));
+      const want = adminName?.toLowerCase(), city0 = (variants[0] || raw).toLowerCase();
+      const f = feats.find((x) => {
+        const pr = x.properties || {};
+        if (!PLACE_KINDS.test(pr.osm_value || pr.type || "")) return false;
+        if (cc && pr.countrycode && pr.countrycode.toUpperCase() !== cc) return false;
+        if (want && (pr.state || "").toLowerCase() !== want) return false;
+        return (pr.name || "").toLowerCase().includes(city0) || city0.includes((pr.name || "").toLowerCase());
+      });
+      if (f) { const [lon, lat] = f.geometry.coordinates; return [+lat.toFixed(4), +lon.toFixed(4)]; }
       return null;
-    })().then((v) => { store.set("geo:" + key, v || 0); return v; }, () => { geoMem.delete(key); return null; });
+    })().then((v) => { store.set("geo2:" + key, v || { miss: Date.now() }); return v; }, () => { geoMem.delete(key); return null; });
     geoMem.set(key, p);
     return p;
   }
+  try { store.keys("geo:").forEach((k) => localStorage.removeItem("pitscout:" + k)); } catch {}
   async function pool(items, fn, n, onEach, alive = () => true) {
     let i = 0, done = 0;
     await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
@@ -1253,7 +1289,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
         <h2>Team map · ${esc(regionLabel(region))}${mapMode === "active" ? " · " + esc(sName) : ""}</h2>
         <div class="map-tools">
           <div class="seg" id="mode">
-            <button data-m="active" class="${mapMode === "active" ? "on" : ""}">Active this season</button>
+            <button data-m="active" class="${mapMode === "active" ? "on" : ""}">This season</button>
             <button data-m="all" class="${mapMode === "all" ? "on" : ""}" ${broad ? `disabled title="Pick a specific region to map every registered team" style="opacity:.45;cursor:not-allowed"` : ""}>All registered</button>
             <button data-m="watch" class="${mapMode === "watch" ? "on" : ""}">My watchlist (${watch.length})</button>
           </div>
@@ -1262,7 +1298,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
         <div class="progress"><i id="mprog" style="width:0%"></i></div>
         <div class="map" id="bigmap"></div>
         <div class="map-legend" id="mlegend"></div>
-        <p class="note-sm">Each dot is a city; bigger dots hold more teams. Click a dot for its teams, then a team number to open its profile. Change the region with the menu at the top.${broad && mapMode === "active" ? " Worldwide views show the top 1,000 team-event records by OPR." : ""}</p>
+        <p class="note-sm">Each dot is a city; bigger dots hold more teams. Click a dot for its teams, then a team number to open its profile. Change the region with the menu at the top.${mapMode === "active" ? (broad ? " Worldwide views show teams that have played, from the top 1,000 results by OPR. Pick a region to also see teams that are registered but haven’t played yet." : " This season includes every team registered for an event in this region, even if they haven’t played yet.") : ""}</p>
       </section>
       <section class="panel"><h2>Cities with the most teams</h2><div class="table-box"><table><thead><tr><th>City</th><th class="r">Teams</th><th class="r">Best OPR</th><th>Top team</th></tr></thead><tbody id="ctable"><tr><td colspan="4" class="empty-state">Loading…</td></tr></tbody></table></div></section>`;
     $("#mode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.disabled) return; mapMode = b.dataset.m; store.set("mapMode", mapMode); renderMap(); };
@@ -1286,12 +1322,19 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
           teams.forEach((t) => (t.opr = best.get(t.number) ?? null));
         } catch {}
       } else {
-        const { rows } = await loadBestRecords(season, regionVar(), 20, (d, n) => status(`Loading rankings… ${d}/${n}`));
-        teams = rows.map((x) => ({ number: x.teamNumber, name: x.team?.name, location: x.team?.location, opr: x.stats?.opr?.totalPointsNp ?? null }));
+        const [{ rows }, entries] = await Promise.all([
+          loadBestRecords(season, regionVar(), broad ? 20 : 40, (d, n) => status(`Loading rankings… ${d}/${n}`)),
+          broad ? Promise.resolve(null) : gql(regionEntriesQuery, { s: season, r: regionVar() }).catch(() => null),
+        ]);
+        const byN = new Map(rows.map((x) => [x.teamNumber, { number: x.teamNumber, name: x.team?.name, location: x.team?.location, opr: x.stats?.opr?.totalPointsNp ?? null, played: true }]));
+        for (const e of entries?.eventsSearch || []) for (const p of e.teams) {
+          if (!byN.has(p.teamNumber) && p.team) byN.set(p.teamNumber, { number: p.teamNumber, name: p.team.name, location: p.team.location, opr: null, played: false });
+        }
+        teams = [...byN.values()];
       }
     } catch (e) { status("Couldn’t load teams: " + e.message); return; }
     if (my !== mapSeq) return;
-    if (!teams.length) { status(`No ${mapMode === "active" ? "teams with scored matches" : "teams"} in ${regionLabel(region)} for ${sName}. Try “All registered” or an earlier season.`); $("#ctable").innerHTML = `<tr><td colspan="4" class="empty-state">No teams.</td></tr>`; return; }
+    if (!teams.length) { status(`No ${mapMode === "active" ? "teams registered or playing" : "teams"} in ${regionLabel(region)} for ${sName}. Try “All registered” or an earlier season.`); $("#ctable").innerHTML = `<tr><td colspan="4" class="empty-state">No teams.</td></tr>`; return; }
 
     // 2. tiers relative to best OPR loaded
     const oprs = teams.map((t) => t.opr).filter((v) => v != null).sort((a, b) => b - a);
@@ -1299,7 +1342,10 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     const cuts = [q(0.05), q(0.2), q(0.5)];
     const TIERS = [["--accent", `Top 5% (OPR ≥ ${fmt(cuts[0], 0)})`], ["--good", `Top 20% (≥ ${fmt(cuts[1], 0)})`], ["--blue", `Top 50% (≥ ${fmt(cuts[2], 0)})`], ["--muted", oprs.length ? "Lower half" : "Team"]];
     const tierIdx = (v) => (v == null ? 3 : v >= cuts[0] ? 0 : v >= cuts[1] ? 1 : v >= cuts[2] ? 2 : 3);
-    $("#mlegend").innerHTML = (oprs.length ? TIERS : [TIERS[3]]).map(([c, l]) => `<span><i style="background:var(${c})"></i>${esc(l)}</span>`).join("") + (oprs.length ? `<span>Dot color = best team in that city</span>` : "");
+    const unplayed = teams.filter((t) => t.played === false).length;
+    $("#mlegend").innerHTML = (oprs.length ? TIERS : [TIERS[3]]).map(([c, l]) => `<span><i style="background:var(${c})"></i>${esc(l)}</span>`).join("")
+      + (unplayed ? `<span><i style="background:var(--surface);box-shadow:0 0 0 2px var(--muted)"></i>Registered, hasn’t played yet (${unplayed})</span>` : "")
+      + (oprs.length ? `<span>Dot color = best team in that city</span>` : "");
 
     // 3. group by city and geocode
     const cities = new Map();
@@ -1316,9 +1362,11 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
       if (!ll) { unplaced += c.teams.length; return; }
       placed += c.teams.length; c.ll = ll;
       if (!layer) return;
-      const best = c.teams[0], col = colors[tierIdx(best.opr)];
-      const mk = L.circleMarker(ll, { radius: Math.min(26, 5 + Math.sqrt(c.teams.length) * 3), color: cssVar("--surface"), weight: 1.5, fillColor: col, fillOpacity: .85 });
-      mk.bindPopup(() => `<div class="pop"><h4>${esc(place(c.loc))}</h4><div class="note-sm" style="margin:0 0 6px">${c.teams.length} team${c.teams.length > 1 ? "s" : ""}</div><div class="list">${c.teams.map((t) => `<div class="row"><button class="teamlink" data-team="${t.number}">${t.number}</button><span>${esc(t.name)}</span><em>${t.opr != null ? fmt(t.opr) : ""}</em></div>`).join("")}</div></div>`, { maxWidth: 300 });
+      const best = c.teams[0], allNew = c.teams.every((t) => t.played === false);
+      const mk = allNew
+        ? L.circleMarker(ll, { radius: Math.min(26, 5 + Math.sqrt(c.teams.length) * 3), color: cssVar("--muted"), weight: 2.5, fillColor: cssVar("--surface"), fillOpacity: .9 })
+        : L.circleMarker(ll, { radius: Math.min(26, 5 + Math.sqrt(c.teams.length) * 3), color: cssVar("--surface"), weight: 1.5, fillColor: colors[tierIdx(best.opr)], fillOpacity: .85 });
+      mk.bindPopup(() => `<div class="pop"><h4>${esc(place(c.loc))}</h4><div class="note-sm" style="margin:0 0 6px">${c.teams.length} team${c.teams.length > 1 ? "s" : ""}</div><div class="list">${c.teams.map((t) => `<div class="row"><button class="teamlink" data-team="${t.number}">${t.number}</button><span>${esc(t.name)}</span><em>${t.opr != null ? fmt(t.opr) : t.played === false ? "not yet" : ""}</em></div>`).join("")}</div></div>`, { maxWidth: 300 });
       mk.bindTooltip(`${esc(c.loc?.city || "")} · ${c.teams.length} team${c.teams.length > 1 ? "s" : ""}`, { direction: "top", offset: [0, -6] });
       mk.addTo(layer);
     }, 6, (done, total) => {
