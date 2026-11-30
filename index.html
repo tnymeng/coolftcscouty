@@ -1,0 +1,2024 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pit Scout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+/* Layout: sticky scoreboard search bar, then a team "dossier" — header, stat gauges, match chart, events, awards, notes. */
+:root {
+  --bg: #eef1f4;
+  --surface: #ffffff;
+  --surface-2: #f5f7f9;
+  --line: #d9dee4;
+  --fg: #141a21;
+  --muted: #5b6672;
+  --accent: #e8650f;          /* field-tape orange */
+  --accent-soft: #fde7d6;
+  --red: #d22f3c;             /* red alliance */
+  --red-soft: #fbe1e3;
+  --blue: #1f5fd6;            /* blue alliance */
+  --blue-soft: #dfe8fb;
+  --good: #1d8a52;
+  --good-soft: #dcf2e5;
+  --warn: #b7791f;
+  --shadow: 0 1px 2px rgba(20,26,33,.06), 0 4px 14px rgba(20,26,33,.05);
+  --f-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1115; --surface: #161b21; --surface-2: #1c232b; --line: #2a333d;
+    --fg: #e8edf2; --muted: #95a1ad; --accent: #ff8a3d; --accent-soft: #3a2415;
+    --red: #ff5c69; --red-soft: #3a1a1e; --blue: #5b93ff; --blue-soft: #16243d;
+    --good: #3ccf86; --good-soft: #12301f; --warn: #e3a64a;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1115; --surface: #161b21; --surface-2: #1c232b; --line: #2a333d;
+  --fg: #e8edf2; --muted: #95a1ad; --accent: #ff8a3d; --accent-soft: #3a2415;
+  --red: #ff5c69; --red-soft: #3a1a1e; --blue: #5b93ff; --blue-soft: #16243d;
+  --good: #3ccf86; --good-soft: #12301f; --warn: #e3a64a;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 15px/1.5 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--fg); color: var(--bg);
+  border-bottom: 4px solid var(--accent);
+}
+.topbar .wrap { display: flex; align-items: center; gap: 16px; padding-block: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 8px; text-decoration: none; color: inherit; }
+.brand b { font: 800 26px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+.brand span { font: 500 12px/1 var(--f-mono); color: var(--accent); letter-spacing: .08em; }
+.search { position: relative; flex: 1 1 260px; min-width: 0; }
+.search input {
+  width: 100%; height: 44px; border-radius: 6px; border: 2px solid transparent;
+  padding: 0 14px 0 42px; background: var(--surface); color: var(--fg); font-size: 16px;
+}
+.search input:focus { border-color: var(--accent); outline: none; }
+.search svg { position: absolute; left: 13px; top: 12px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.season { height: 44px; border-radius: 6px; border: 0; padding: 0 10px; background: var(--surface); color: var(--fg); font-weight: 600; }
+.season { max-width: 170px; min-width: 0; }
+.topbar .wrap.subnav { flex-wrap: nowrap; padding-block: 0; gap: 2px; }
+.navbtn { height: 44px; padding: 0 14px; border-radius: 6px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; text-decoration: none; }
+.navbtn:hover, .navbtn.active { filter: brightness(1.1); box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+@media (max-width: 560px) { .season { flex: 1 1 40%; max-width: none; } .navbtn span { display: none; } }
+.theme-btn { height: 44px; width: 44px; border-radius: 6px; border: 0; background: rgba(255,255,255,.08); color: inherit; cursor: pointer; display: grid; place-items: center; }
+:root[data-theme="light"] .theme-btn, :root:not([data-theme]) .theme-btn { background: rgba(255,255,255,.12); }
+
+.suggest {
+  position: absolute; left: 0; right: 0; top: 50px; z-index: 30;
+  background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: var(--shadow); max-height: 60vh; overflow-y: auto; padding: 4px;
+}
+.suggest button {
+  display: grid; grid-template-columns: minmax(72px, auto) 1fr; gap: 10px; align-items: center; width: 100%;
+  text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+}
+.suggest button[aria-selected="true"], .suggest button:hover { background: var(--accent-soft); }
+.suggest .tn { font: 700 18px/1 var(--f-mono); color: var(--accent); }
+.suggest .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest .loc { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest .empty { padding: 12px; color: var(--muted); }
+
+/* ---------- layout ---------- */
+main.wrap { padding-block: 24px 64px; display: grid; gap: 20px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 20px; min-width: 0; }
+.panel h2 {
+  margin: 0 0 14px; font: 700 15px/1 var(--f-display); text-transform: uppercase; letter-spacing: .12em; color: var(--muted);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- team header ---------- */
+.hero { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; position: relative; overflow: hidden; }
+.hero::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 100%;
+  background: repeating-linear-gradient(135deg, transparent 0 22px, var(--surface-2) 22px 24px);
+  opacity: .9; pointer-events: none;
+}
+.hero > * { position: relative; }
+.plate {
+  font: 800 clamp(48px, 9vw, 84px)/.9 var(--f-display); letter-spacing: -.01em;
+  background: var(--fg); color: var(--bg); padding: 10px 16px 6px; border-radius: 6px;
+  font-variant-numeric: tabular-nums; border-bottom: 6px solid var(--accent);
+}
+.hero h1 { margin: 0; font: 700 clamp(30px, 4.5vw, 46px)/1 var(--f-display); text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; overflow-wrap: anywhere; }
+.meta { margin-top: 8px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+.meta span { display: inline-flex; gap: 6px; align-items: center; }
+.hero-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+@media (max-width: 720px) {
+  .hero { grid-template-columns: 1fr; gap: 14px; }
+  .plate { justify-self: start; }
+  .hero-actions { flex-direction: row; flex-wrap: wrap; }
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 14px;
+  border-radius: 6px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; font-size: 14px;
+  text-decoration: none; color: var(--fg); white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.tier {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 5px 10px 5px 8px; border-radius: 999px;
+  font: 700 13px/1 var(--f-display); text-transform: uppercase; letter-spacing: .1em;
+}
+.tier i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+
+/* ---------- stat gauges ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--surface-2); border-radius: 8px; padding: 14px; border: 1px solid var(--line); }
+.stat.main { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.stat .lbl { font: 600 12px/1 var(--f-display); text-transform: uppercase; letter-spacing: .14em; opacity: .75; }
+.stat .val { font: 700 34px/1.1 var(--f-mono); margin-top: 8px; font-variant-numeric: tabular-nums; }
+.stat .rk { font-size: 12px; margin-top: 2px; opacity: .8; }
+.bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, currentColor 14%, transparent); margin-top: 10px; overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.note-sm { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+/* ---------- record strip ---------- */
+.record { display: flex; gap: 20px; flex-wrap: wrap; align-items: baseline; margin-bottom: 14px; }
+.record .big { font: 700 28px/1 var(--f-mono); }
+.record .w { color: var(--good); } .record .l { color: var(--red); } .record .t { color: var(--muted); }
+.record small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-left: 4px; }
+
+/* ---------- chart ---------- */
+.chart-box { width: 100%; overflow-x: auto; }
+.chart-box svg { display: block; width: 100%; min-width: 520px; height: 240px; }
+.chart-box text { font: 11px var(--f-mono); fill: var(--muted); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tip {
+  position: fixed; z-index: 50; pointer-events: none; background: var(--fg); color: var(--bg);
+  font: 12px/1.4 var(--f-body); padding: 8px 10px; border-radius: 6px; max-width: 240px; box-shadow: var(--shadow);
+}
+
+/* ---------- tables ---------- */
+.table-box { overflow-x: auto; margin: 0 -4px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font: 600 11px/1 var(--f-display); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.r, th.r { text-align: right; }
+td.num { white-space: nowrap; }
+.ev-name { font-weight: 600; }
+.ev-sub { font-size: 12px; color: var(--muted); }
+.chip { display: inline-block; font: 600 11px/1 var(--f-display); text-transform: uppercase; letter-spacing: .08em; padding: 4px 7px; border-radius: 4px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+.chip.live { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.chip.up { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.rankpill { font: 700 14px/1 var(--f-mono); }
+.rankpill.top { color: var(--accent); }
+
+/* ---------- matches ---------- */
+.matches { display: grid; gap: 6px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.m { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 6px; background: var(--surface-2); border-left: 4px solid var(--line); font-size: 13px; }
+.m.win { border-left-color: var(--good); } .m.loss { border-left-color: var(--red); } .m.tie { border-left-color: var(--muted); }
+.m .d { font: 700 13px/1 var(--f-mono); }
+.m .teams { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.m .teams b { color: var(--fg); font-weight: 600; }
+.m .sc { font: 700 14px/1 var(--f-mono); white-space: nowrap; }
+.sc .rd { color: var(--red); } .sc .bl { color: var(--blue); }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.filters button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.filters button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.teamlink { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.teamlink:hover { color: var(--accent); }
+
+/* ---------- awards ---------- */
+.awards { display: grid; gap: 8px; }
+.award { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
+.medal { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 800 14px/1 var(--f-display); background: var(--accent-soft); color: var(--accent); }
+.award .a1 { font-weight: 600; }
+.award .a2 { font-size: 12px; color: var(--muted); }
+
+/* ---------- notes ---------- */
+textarea { width: 100%; min-height: 120px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); padding: 12px; font: 14px/1.5 var(--f-body); resize: vertical; }
+textarea:focus { outline: none; border-color: var(--accent); }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.tags button { border: 1px solid var(--line); background: var(--surface-2); padding: 5px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; }
+.tags button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.saved { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 18px; }
+
+/* ---------- compare ---------- */
+.cmp-head { display: grid; gap: 8px; }
+.cmp td:first-child { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; font-family: var(--f-display); font-weight: 600; white-space: nowrap; }
+.cmp th { font: 700 18px/1.1 var(--f-mono); color: var(--fg); letter-spacing: 0; text-transform: none; vertical-align: bottom; }
+.cmp th small { display: block; font: 500 12px/1.3 var(--f-body); color: var(--muted); margin-top: 2px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp td.best { color: var(--accent); font-weight: 700; }
+.x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 16px; }
+.x:hover { color: var(--red); }
+
+/* ---------- map ---------- */
+.map { height: 560px; max-height: 70vh; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); z-index: 0; }
+.map.mini { height: 300px; }
+.map-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 7px 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--fg); color: var(--bg); }
+.map-status { font-size: 13px; color: var(--muted); }
+.progress { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; margin-bottom: 10px; }
+.progress i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.leaflet-container { font: 13px/1.4 var(--f-body); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+.leaflet-popup-content { margin: 10px 12px; min-width: 200px; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.leaflet-control-attribution { background: color-mix(in srgb, var(--surface) 80%, transparent) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--muted) !important; }
+.leaflet-bar a { background: var(--surface); color: var(--fg); border-color: var(--line); }
+.pop h4 { margin: 0 0 6px; font: 700 15px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .06em; }
+.pop .list { display: grid; gap: 3px; max-height: 220px; overflow-y: auto; }
+.pop .row { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; }
+.pop .row .teamlink { font: 700 13px var(--f-mono); color: var(--accent); text-decoration: none; }
+.pop .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop .row em { font: 600 12px var(--f-mono); font-style: normal; color: var(--muted); }
+.map-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; align-items: center; }
+.map-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); }
+
+/* ---------- modes + subnav ---------- */
+.modes { display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 14%, transparent); }
+.modes button { border: 0; background: none; color: inherit; height: 38px; padding: 0 14px; border-radius: 6px; cursor: pointer; opacity: .7; font: 700 16px/1 var(--f-display); letter-spacing: .1em; text-transform: uppercase; }
+.modes button.on { background: var(--accent); color: #fff; opacity: 1; }
+body.pit-mode .modes button.on { background: var(--good); }
+body.pit-mode .topbar { border-bottom-color: var(--good); }
+.subnav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; align-items: stretch; }
+.subnav a { color: inherit; opacity: .68; text-decoration: none; padding: 9px 12px 10px; font: 600 14px/1 var(--f-body); border-bottom: 3px solid transparent; white-space: nowrap; }
+.subnav a:hover { opacity: 1; }
+.subnav a.on { opacity: 1; border-bottom-color: var(--accent); }
+body.pit-mode .subnav a.on { border-bottom-color: var(--good); }
+.subnav-ev { margin-left: auto; align-self: center; font-size: 12px; opacity: .85; white-space: nowrap; padding-left: 12px; }
+.subnav-ev a { color: var(--accent); padding: 0; border: 0; opacity: 1; font-size: 12px; display: inline; }
+@media (max-width: 720px) { .topbar { position: static; } .topbar .wrap { gap: 10px; padding-block: 10px; } .search { flex-basis: 100%; } }
+
+/* ---------- inputs, sortable tables ---------- */
+.inp { height: 40px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); padding: 0 12px; min-width: 0; flex: 1 1 220px; font-size: 15px; }
+.inp:focus { outline: none; border-color: var(--accent); }
+.inp.sel { flex: 0 1 auto; padding-right: 8px; }
+table.sortable th button { all: unset; cursor: pointer; white-space: nowrap; }
+table.sortable th button:hover, table.sortable th button.on { color: var(--accent); }
+table.sortable th button:focus-visible { outline: 2px solid var(--accent); }
+.star { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--muted); padding: 2px 4px; }
+.star.on { color: var(--accent); }
+.muted { color: var(--muted); }
+.tagline { font-size: 11px; color: var(--accent); }
+.month { margin: 18px 0 4px; font: 700 13px/1 var(--f-display); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
+.month:first-child { margin-top: 0; }
+.evrow { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 10px; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; cursor: pointer; border-radius: 6px; }
+.evrow:hover { background: var(--surface-2); }
+.evdate { font: 700 14px/1.2 var(--f-mono); }
+.evdate small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+
+/* ---------- tables become cards on phones ---------- */
+.sort-sm { display: none; gap: 8px; align-items: center; margin-bottom: 10px; }
+.sort-sm label { font-size: 13px; color: var(--muted); }
+@media (max-width: 640px) {
+  .sort-sm { display: flex; }
+  .table-box:has(table.cardtable) { overflow: visible; margin: 0; }
+  table.cardtable, table.cardtable tbody { display: block; }
+  table.cardtable thead { display: none; }
+  table.cardtable tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; position: relative;
+    padding: 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  table.cardtable td { display: block; padding: 0; border: 0; text-align: left !important; min-width: 0 !important; white-space: normal; }
+  table.cardtable td::before { content: attr(data-label); display: block; margin-bottom: 2px;
+    font: 600 10px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  table.cardtable td.c-main { grid-column: 1 / -1; padding-right: 76px; font-size: 15px; }
+  table.cardtable td.c-main::before, table.cardtable td.c-act::before, table.cardtable td.c-pos::before { display: none; }
+  table.cardtable td.c-act { position: absolute; top: 8px; right: 6px; }
+  table.cardtable td.c-pos { position: absolute; top: 13px; right: 42px; font-size: 13px; }
+  table.cardtable td.c-pos::before { display: inline; content: "#"; font: inherit; color: inherit; letter-spacing: 0; text-transform: none; }
+  table.cardtable td .ev-sub { white-space: normal; }
+  table.cardtable td.empty-state { grid-column: 1 / -1; }
+}
+
+/* ---------- key numbers ---------- */
+.keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .keys { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.key { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--surface-2); min-width: 0; }
+.key .lbl { font: 600 11px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.key .val { font: 700 24px/1.15 var(--f-mono); margin-top: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.key .sub { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key.good .val { color: var(--good); } .key.bad .val { color: var(--red); }
+.key svg { display: block; width: 100%; height: 26px; margin-top: 4px; }
+.bd-cat td { font: 700 12px/1 var(--f-display); text-transform: uppercase; letter-spacing: .12em; color: var(--accent); padding-top: 16px; }
+.bd-bar { height: 6px; border-radius: 3px; background: var(--surface-2); min-width: 60px; overflow: hidden; }
+.bd-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+
+/* ---------- schedule ---------- */
+.sched { display: grid; grid-template-columns: 74px minmax(0, 1fr) 150px minmax(0, 1fr) 104px; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; border: 2px solid transparent; }
+.sched + .sched { margin-top: 6px; }
+.sched.mine { border-color: var(--accent); }
+.sched .sd b { display: block; font-size: 13px; } .sched .sd small { color: var(--muted); font-size: 11px; }
+.sched .al { display: flex; gap: 10px; flex-wrap: wrap; }
+.sched .al.blue { justify-content: flex-end; }
+.sched .al span { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.sched .al.red .teamlink { color: var(--red); font-weight: 700; } .sched .al.blue .teamlink { color: var(--blue); font-weight: 700; }
+.sched .teamlink.me { background: var(--accent); color: #fff !important; border-radius: 4px; padding: 0 4px; text-decoration: none; }
+.sched .al em { font-style: normal; font-size: 11px; color: var(--muted); font-family: var(--f-mono); }
+.sched .vs small { display: block; text-align: center; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.pbar { height: 8px; border-radius: 4px; background: var(--blue); overflow: hidden; }
+.pbar i { display: block; height: 100%; background: var(--red); }
+.sched .res { text-align: right; } .sched .res b { display: block; font-size: 15px; }
+.ok { color: var(--good); font-size: 11px; font-weight: 600; } .miss { color: var(--warn); font-size: 11px; font-weight: 600; }
+@media (max-width: 720px) {
+  .sched { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sched .sd, .sched .vs, .sched .res { grid-column: 1 / -1; }
+  .sched .sd { display: flex; gap: 8px; align-items: baseline; } .sched .res { text-align: left; display: flex; gap: 10px; align-items: baseline; }
+}
+
+/* ---------- pit mode ---------- */
+.pithead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); gap: 20px; align-items: center; }
+@media (max-width: 720px) { .pithead { grid-template-columns: 1fr; } }
+.pithead h1 { margin: 0; font: 700 clamp(24px, 4vw, 34px)/1.05 var(--f-display); text-transform: uppercase; text-wrap: balance; }
+.pithead .big { font: 700 28px/1 var(--f-mono); }
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.pcard { text-align: left; border: 1px solid var(--line); border-left: 6px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px; cursor: pointer; display: grid; gap: 3px; min-width: 0; align-content: start; }
+.pcard:hover { border-color: var(--accent); }
+.pcard.done { border-left-color: var(--good); }
+.pcard.me { background: var(--accent-soft); }
+.pcard .pc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.pcard .tn { font: 700 24px/1 var(--f-mono); }
+.pcard .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard .sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stars-sm { color: var(--accent); letter-spacing: 1px; font-size: 13px; }
+.pf { display: grid; gap: 22px; }
+.pf .q { display: grid; gap: 8px; }
+.pf .ql { font: 700 13px/1 var(--f-display); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600; cursor: pointer; }
+.opts button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stars button { font-size: 32px; line-height: 1; border: 0; background: none; color: var(--line); cursor: pointer; padding: 0 2px; }
+.stars button.on { color: var(--accent); }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: max-content; }
+.stepper button { width: 48px; height: 46px; border: 0; background: var(--surface-2); font-size: 22px; cursor: pointer; }
+.stepper input { width: 76px; height: 46px; border: 0; text-align: center; background: var(--surface); font: 700 18px var(--f-mono); }
+.pf input[type="text"] { height: 44px; }
+.photo img { max-width: 100%; max-height: 320px; border-radius: 8px; border: 1px solid var(--line); display: block; }
+.donebar { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+.btn.big { height: 52px; padding: 0 22px; font-size: 16px; }
+.btn.good { background: var(--good); border-color: var(--good); color: #fff; }
+.pick { display: grid; grid-template-columns: 36px 64px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.pick .pos { font: 700 16px/1 var(--f-mono); color: var(--muted); text-align: right; }
+.pick.picked { opacity: .45; } .pick.picked .nm { text-decoration: line-through; }
+.pick.dnp { background: var(--red-soft); }
+.pick.me { background: var(--accent-soft); }
+.pick .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick .sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick .acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.mini { height: 34px; min-width: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; font-size: 13px; font-weight: 600; }
+.mini.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.mini.red.on { background: var(--red); border-color: var(--red); color: #fff; }
+.split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-2); margin-top: 4px; max-width: 220px; }
+.split i { display: block; height: 100%; }
+.msg { padding: 10px 12px; border-radius: 8px; background: var(--good-soft); color: var(--good); font-size: 14px; }
+.msg.bad { background: var(--red-soft); color: var(--red); }
+
+/* ---------- home ---------- */
+.home-hero { padding-block: 24px 8px; }
+.home-hero h1 { font: 800 clamp(40px, 7vw, 76px)/.95 var(--f-display); text-transform: uppercase; margin: 0; letter-spacing: -.005em; text-wrap: balance; max-width: 14ch; }
+.home-hero h1 em { font-style: normal; color: var(--accent); }
+.home-hero p { color: var(--muted); max-width: 60ch; font-size: 16px; margin: 14px 0 0; }
+.modecards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 720px) { .modecards { grid-template-columns: 1fr; } }
+.modecard { display: grid; gap: 10px; align-content: start; }
+.modecard h3 { margin: 0; font: 700 26px/1 var(--f-display); text-transform: uppercase; }
+.modecard p { margin: 0; color: var(--muted); }
+.modecard .links { display: flex; gap: 8px; flex-wrap: wrap; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.tcard { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 14px; cursor: pointer; display: grid; gap: 4px; box-shadow: var(--shadow); min-width: 0; }
+.tcard:hover { border-color: var(--accent); transform: translateY(-1px); }
+.tcard .tn { font: 700 22px/1 var(--f-mono); color: var(--accent); }
+.tcard .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard .sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard .opr { font: 600 12px/1 var(--f-mono); color: var(--muted); margin-top: 4px; }
+.empty-state { color: var(--muted); padding: 8px 0; }
+
+/* ---------- loading / error ---------- */
+.skel { background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2)); background-size: 200% 100%; animation: sh 1.2s infinite linear; border-radius: 8px; }
+@keyframes sh { to { background-position: -200% 0; } }
+.err { border-left: 4px solid var(--red); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.foot { color: var(--muted); font-size: 12px; text-align: center; padding-bottom: 32px; }
+kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; background: var(--surface-2); color: var(--fg); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#" id="home-link"><b>Pit Scout</b><span>FTC</span></a>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Team number or name — try 19234 or “Knight”" aria-label="Search FTC teams">
+      <div class="suggest" id="suggest" hidden role="listbox"></div>
+    </div>
+    <select class="season" id="region" aria-label="Region"></select>
+    <select class="season" id="season" aria-label="Season"></select>
+    <div class="modes" role="group" aria-label="Mode">
+      <button type="button" id="mode-scout" title="Research teams, events and regions">Scout</button>
+      <button type="button" id="mode-pit" title="At a competition: pit scouting, schedule, pick list">Pit</button>
+    </div>
+    <button class="theme-btn" id="theme" aria-label="Toggle dark mode" title="Toggle theme">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
+  <nav class="wrap subnav" id="subnav" aria-label="Sections"></nav>
+</header>
+
+<main class="wrap" id="app"></main>
+<p class="foot wrap">Live data from the FTCScout public API · Map locations from Open-Meteo geocoding, city-level only · OPR = offensive power rating, no penalties · Notes &amp; watchlist stay in this browser</p>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const API = "https://api.ftcscout.org/graphql";
+  const SEASONS = [
+    { y: 2026, name: "2026–27" },
+    { y: 2025, name: "2025–26 DECODE" },
+    { y: 2024, name: "2024–25 INTO THE DEEP" },
+    { y: 2023, name: "2023–24 CENTERSTAGE" },
+  ];
+  const $ = (s, el = document) => el.querySelector(s);
+  const app = $("#app");
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n, d = 1) => (n == null || Number.isNaN(n) ? "—" : Number(n).toFixed(d));
+
+  /* ---------------- storage (per-browser conveniences) ---------------- */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("pitscout:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("pitscout:" + k, JSON.stringify(v)); return true; } catch { return false; } },
+    keys(prefix) { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("pitscout:" + prefix)) out.push(k.slice(9)); } } catch {} return out; },
+  };
+  let watch = store.get("watch", []);          // [{number,name}]
+  let compare = store.get("compare", []);      // [number]
+  let season = store.get("season", SEASONS[0].y);
+  let region = store.get("region", "All");
+  const theme = store.get("theme", null);
+  if (theme) document.documentElement.dataset.theme = theme;
+
+  /* ---------------- API ---------------- */
+  const cache = new Map();
+  async function gql(query, variables) {
+    const key = query + JSON.stringify(variables);
+    if (cache.has(key)) return cache.get(key);
+    const p = fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, variables }) })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (j.errors?.length) throw new Error(j.errors[0].message);
+        if (!r.ok) throw new Error("FTCScout returned HTTP " + r.status);
+        return j.data;
+      });
+    cache.set(key, p);
+    p.catch(() => cache.delete(key));
+    return p;
+  }
+
+  const teamQuery = (s, F) => `query($n:Int!,$s:Int!){teamByNumber(number:$n){
+    number name schoolName rookieYear sponsors website location{city state country}
+    quickStats(season:$s){tot{value rank} auto{value rank} dc{value rank} eg{value rank} count}
+    awards(season:$s){type placement eventCode divisionName}
+    events(season:$s){eventCode event{name start end type started ongoing finished location{city state country venue}}
+      stats{... on TeamEventStats${s}{rank rp wins losses ties qualMatchesPlayed opr{${F.join(" ")}} avg{${F.join(" ")}} max{totalPointsNp} min{totalPointsNp} dev{totalPointsNp}}}}
+    matches(season:$s){alliance match{id matchNum description eventCode tournamentLevel series hasBeenPlayed
+      teams{teamNumber alliance}
+      scores{... on MatchScores${s}{red{totalPointsNp} blue{totalPointsNp}}}}}
+  }}`;
+  const quickQuery = `query($n:Int!,$s:Int!){teamByNumber(number:$n){number name location{city state country} rookieYear
+    quickStats(season:$s){tot{value rank} auto{value rank} dc{value rank} eg{value rank} count}
+    awards(season:$s){type} events(season:$s){eventCode}}}`;
+  const searchQuery = `query($q:String!,$r:RegionOption){teamsSearch(searchText:$q,region:$r,limit:12){number name location{city state country}}}`;
+  const regionTeamsQuery = `query($r:RegionOption){teamsSearch(region:$r){number name location{city state country}}}`;
+  const rankQuery = (s) => `query($s:Int!,$r:RegionOption,$k:Int!){tepRecords(season:$s,region:$r,skip:$k,take:50,sortBy:"opr.totalPointsNp",sortDir:Desc){count data{data{teamNumber eventCode event{name start} team{name location{city state country}} stats{... on TeamEventStats${s}{rank wins losses ties qualMatchesPlayed opr{totalPointsNp autoPoints dcPoints} avg{totalPointsNp} max{totalPointsNp}}}}}}}`;
+  const eventsQuery = `query($s:Int!,$r:RegionOption,$t:EventTypeOption){eventsSearch(season:$s,region:$r,type:$t,limit:3000){code name start end type started ongoing finished remote location{city state country}}}`;
+  const teamEventsQuery = `query($n:Int!,$s:Int!){teamByNumber(number:$n){number name events(season:$s){eventCode event{code name start end type started ongoing finished remote location{city state country}}}}}`;
+  const eventQuery = (s) => `query($s:Int!,$c:String!){eventByCode(season:$s,code:$c){code name start end type started ongoing finished remote website liveStreamURL location{venue city state country}
+    teams{teamNumber team{name rookieYear location{city state country} quickStats(season:$s){tot{value rank} auto{value rank} dc{value rank} eg{value rank} count}}
+      stats{... on TeamEventStats${s}{rank rp wins losses ties qualMatchesPlayed opr{totalPointsNp autoPoints dcPoints} avg{totalPointsNp} max{totalPointsNp}}}}
+    matches{id matchNum series description tournamentLevel hasBeenPlayed scheduledStartTime teams{teamNumber alliance station}
+      scores{... on MatchScores${s}{red{totalPointsNp} blue{totalPointsNp}}}}
+    awards{type placement teamNumber divisionName}}}`;
+
+  // Season-specific scoring components, read from the API schema so new games work automatically.
+  async function groupFields(s) {
+    const k = "fields:" + s, c = store.get(k, null);
+    if (Array.isArray(c) && c.length) return c;
+    try {
+      const d = await gql(`query{__type(name:"TeamEventStats${s}Group"){fields{name}}}`, {});
+      const f = (d.__type?.fields || []).map((x) => x.name);
+      if (f.length) { store.set(k, f); return f; }
+    } catch {}
+    return ["totalPointsNp", "autoPoints", "dcPoints"];
+  }
+  async function loadBestRecords(s, r, maxPages = 20, onProgress) {
+    const q = rankQuery(s);
+    const first = await gql(q, { s, r, k: 0 });
+    const count = first.tepRecords.count || 0;
+    const pages = Math.max(1, Math.min(maxPages, Math.ceil(count / 50)));
+    let done = 1;
+    const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => gql(q, { s, r, k: (i + 1) * 50 })
+      .then((d) => { onProgress && onProgress(++done, pages); return d; }).catch(() => null)));
+    const best = new Map();
+    for (const d of [first, ...rest]) {
+      if (!d) continue;
+      for (const { data: x } of d.tepRecords.data) {
+        const v = x.stats?.opr?.totalPointsNp ?? -1, cur = best.get(x.teamNumber);
+        if (!cur || v > (cur.stats?.opr?.totalPointsNp ?? -1)) best.set(x.teamNumber, x);
+      }
+    }
+    return { rows: [...best.values()], count, truncated: pages * 50 < count };
+  }
+  const loadEvent = (s, code) => gql(eventQuery(s), { s, c: code }).then((d) => d.eventByCode);
+  function dropEventCache(code) { [...cache.keys()].forEach((k) => { if (k.includes(`"c":"${code}"`)) cache.delete(k); }); }
+
+  /* ---------------- helpers ---------------- */
+  const place = (l) => l ? [l.city, l.state, l.country].filter(Boolean).join(", ") : "";
+  const pct = (rank, count) => (rank && count ? Math.max(0, 100 * (1 - (rank - 1) / count)) : 0);
+  function tierFor(rank, count) {
+    if (!rank || !count) return null;
+    const top = (rank / count) * 100;
+    if (top <= 2) return { label: "Elite · Top " + Math.max(top, .1).toFixed(1) + "%", c: "var(--accent)", bg: "var(--accent-soft)" };
+    if (top <= 10) return { label: "Strong pick · Top " + top.toFixed(0) + "%", c: "var(--good)", bg: "var(--good-soft)" };
+    if (top <= 35) return { label: "Solid · Top " + top.toFixed(0) + "%", c: "var(--blue)", bg: "var(--blue-soft)" };
+    return { label: "Developing · Top " + top.toFixed(0) + "%", c: "var(--muted)", bg: "var(--surface-2)" };
+  }
+  const AWARD_NAMES = { Inspire: "Inspire Award", Think: "Think Award", Connect: "Connect Award", Innovate: "Innovate Award", Control: "Control Award", Motivate: "Motivate Award", Design: "Design Award", Reach: "Reach Award", Sustain: "Sustain Award", Winner: "Winning Alliance", Finalist: "Finalist Alliance", DivisionWinner: "Division Winner", DivisionFinalist: "Division Finalist", JudgesChoice: "Judges’ Choice", DeansListFinalist: "Dean’s List Finalist", DeansListSemiFinalist: "Dean’s List Semi-Finalist", DeansListWinner: "Dean’s List Winner", CompassAward: "Compass Award", Compass: "Compass Award", TopRanked: "Top Ranked" };
+  const awardName = (t) => AWARD_NAMES[t] || String(t).replace(/([a-z])([A-Z])/g, "$1 $2");
+  const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+  const dateFmt = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+  const LEVEL_ORDER = { Quals: 0, DoubleElim: 1, Semis: 1, Finals: 2 };
+  const seasonName = (y) => (SEASONS.find((s) => s.y === y) || { name: String(y) }).name;
+  const typeLabel = (t) => String(t || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace("F I R S T", "FIRST");
+  const evStatus = (e) => (e.finished ? "done" : e.started || e.ongoing ? "live" : "upcoming");
+  const statusChip = (e) => ({ live: `<span class="chip live">Live</span>`, upcoming: `<span class="chip up">Upcoming</span>`, done: `<span class="chip">Done</span>` })[evStatus(e)];
+  const isWatched = (n) => watch.some((w) => w.number === n);
+  function toggleWatch(n, name, loc) {
+    const i = watch.findIndex((w) => w.number === n);
+    if (i >= 0) watch.splice(i, 1); else watch.unshift({ number: n, name, loc });
+    store.set("watch", watch); return i < 0;
+  }
+  const starBtn = (n, name, loc) => `<button class="star ${isWatched(n) ? "on" : ""}" data-star="${n}" data-name="${esc(name)}" data-loc="${esc(loc)}" aria-label="Add team ${n} to watchlist" title="Watchlist">${isWatched(n) ? "★" : "☆"}</button>`;
+  const tagsOf = (n) => store.get("note:" + n, {}).tags || [];
+  function sortRows(rows, st) {
+    return [...rows].sort((a, b) => {
+      const x = a[st.k], y = b[st.k];
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === "string" ? x.localeCompare(y) : x - y) * st.d;
+    });
+  }
+  // On phones, wide tables render as stacked cards: label each cell from its column header.
+  function cardify(table) {
+    if (!table) return;
+    const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.replace(/[▲▼]/g, "").trim());
+    const mainIdx = heads.findIndex((h) => h && h !== "#");
+    table.classList.add("cardtable");
+    table.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => {
+      if (td.hasAttribute("colspan")) { td.classList.add("c-main"); return; }
+      td.dataset.label = heads[i] || "";
+      if (i === mainIdx) td.classList.add("c-main");
+      else if (heads[i] === "#") td.classList.add("c-pos");
+      else if (!heads[i]) td.classList.add("c-act");
+    }));
+  }
+  // Sortable table: cols = [{k, l, d (first-click direction), cls}], st = {k, d} (mutated)
+  function makeSortable(box, cols, st, getRows, rowFn, limit = 500) {
+    const redraw = () => {
+      const list = sortRows(getRows(), st);
+      const sortable = cols.filter((c) => c.k);
+      box.innerHTML = `<div class="sort-sm"><label for="${box.id}-sortsel">Sort by</label>
+        <select class="inp sel" id="${box.id}-sortsel" data-sortsel>${sortable.map((c) => `<option value="${c.k}" ${st.k === c.k ? "selected" : ""}>${c.l}</option>`).join("")}</select>
+        <button type="button" class="mini" data-sortdir aria-label="Reverse order">${st.d > 0 ? "▲ Low first" : "▼ High first"}</button></div>
+        <table class="sortable"><thead><tr>${cols.map((c) => `<th class="${c.cls || ""}" ${c.title ? `title="${esc(c.title)}"` : ""}>${c.k ? `<button type="button" data-sort="${c.k}" class="${st.k === c.k ? "on" : ""}">${c.l}${st.k === c.k ? (st.d > 0 ? " ▲" : " ▼") : ""}</button>` : c.l}</th>`).join("")}</tr></thead>
+        <tbody>${list.slice(0, limit).map(rowFn).join("") || `<tr><td colspan="${cols.length}" class="empty-state">No teams match.</td></tr>`}</tbody></table>
+        ${list.length > limit ? `<p class="note-sm">Showing ${limit} of ${list.length.toLocaleString()}. Use the filter to narrow it down.</p>` : ""}`;
+      cardify(box.querySelector("table"));
+    };
+    box.addEventListener("change", (e) => {
+      if (!e.target.matches("[data-sortsel]")) return;
+      const c = cols.find((x) => x.k === e.target.value); st.k = c.k; st.d = c.d || -1; redraw();
+    });
+    box.addEventListener("click", (e) => {
+      if (e.target.closest("[data-sortdir]")) { st.d = -st.d; redraw(); return; }
+      const b = e.target.closest("[data-sort]"); if (!b) return;
+      const k = b.dataset.sort, c = cols.find((x) => x.k === k);
+      if (st.k === k) st.d = -st.d; else { st.k = k; st.d = c.d || -1; }
+      redraw();
+    });
+    redraw();
+    return redraw;
+  }
+  function download(name, text, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  const winProb = (r, b) => { const sd = Math.max(10, 0.25 * (r + b) / 2 + 8); return 1 / (1 + Math.exp(-1.7 * (r - b) / (Math.SQRT2 * sd))); };
+  function eventRows(ev) {
+    return ev.teams.map((p) => {
+      const q = p.team?.quickStats, s = p.stats;
+      return { n: p.teamNumber, name: p.team?.name || "", loc: place(p.team?.location), location: p.team?.location,
+        sOpr: q?.tot.value ?? null, wRank: q?.tot.rank ?? null, auto: q?.auto.value ?? null, dc: q?.dc.value ?? null, eg: q?.eg.value ?? null,
+        rank: s?.rank ?? null, rec: s ? `${s.wins}-${s.losses}-${s.ties}` : null, rp: s?.rp ?? null, eOpr: s?.opr?.totalPointsNp ?? null, eAvg: s?.avg?.totalPointsNp ?? null };
+    });
+  }
+  function eventRowHtml(e, attrs) {
+    const d1 = dateFmt(e.start), d2 = e.end && e.end !== e.start ? dateFmt(e.end) : "";
+    return `<a class="evrow" ${attrs}><span class="evdate">${esc(d1)}${d2 ? `<small>to ${esc(d2)}</small>` : ""}</span>
+      <span style="min-width:0"><span class="ev-name">${esc(e.name)}</span><span class="ev-sub" style="display:block">${esc(typeLabel(e.type))} · ${esc(e.remote ? "Remote" : place(e.location))} · <span class="num">${esc(e.code)}</span></span></span>${statusChip(e)}</a>`;
+  }
+
+  /* ---------------- season select ---------------- */
+  const seasonSel = $("#season");
+  SEASONS.forEach((s) => seasonSel.add(new Option(s.name, s.y)));
+  if (!SEASONS.some((s) => s.y === season)) season = SEASONS[0].y;
+  seasonSel.value = season;
+  seasonSel.addEventListener("change", () => { season = +seasonSel.value; store.set("season", season); route(); });
+
+  /* ---------------- regions ---------------- */
+  const US_STATES = { AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",PR:"Puerto Rico" };
+  const CA_PROV = { AB:"Alberta",BC:"British Columbia",MB:"Manitoba",NB:"New Brunswick",NL:"Newfoundland and Labrador",NS:"Nova Scotia",ON:"Ontario",PE:"Prince Edward Island",QC:"Quebec",SK:"Saskatchewan",NT:"Northwest Territories",NU:"Nunavut",YT:"Yukon" };
+  const REGION_LABELS = {
+    All: "All regions", UnitedStates: "United States (all)", International: "International (all)",
+    USCA: "California (all)", USCALA: "California – Los Angeles", USCALS: "California – LA South", USCANO: "California – NorCal", USCASD: "California – San Diego",
+    USNY: "New York (all)", USNYEX: "New York – Excelsior", USNYLI: "New York – Long Island", USNYNY: "New York – NYC",
+    USTX: "Texas (all)", USTXCE: "Texas – Central", USTXHO: "Texas – Houston", USTXNO: "Texas – North", USTXSO: "Texas – South", USTXWP: "Texas – West & Panhandle",
+    USCHS: "Chesapeake (MD/VA/DC)", USMOKS: "Missouri & Kansas", USARL: "Arkansas – LR", USFCT: "Florida – FCT",
+    CAAB: "Canada – Alberta", CABC: "Canada – British Columbia", CANL: "Canada – Newfoundland", CAON: "Canada – Ontario", CAQC: "Canada – Québec",
+    FPE: "FIRST Premier Events", CMPIC: "Championship", CMPZ2: "Championship (2)", ONADOD: "DoDEA Overseas", ECB: "Ecuador (B)", IND: "India (IND)", HKG: "Hong Kong",
+  };
+  let regionNames; try { regionNames = new Intl.DisplayNames(["en"], { type: "region" }); } catch { regionNames = null; }
+  const REGIONS = ["All","UnitedStates","International","USAK","USAL","USAR","USARL","USAZ","USCA","USCALA","USCALS","USCANO","USCASD","USCHS","USCO","USCT","USDE","USFCT","USFL","USGA","USHI","USIA","USID","USIL","USIN","USKY","USLA","USMA","USMD","USMI","USMN","USMOKS","USMS","USMT","USNC","USND","USNE","USNH","USNJ","USNM","USNV","USNY","USNYEX","USNYLI","USNYNY","USOH","USOK","USOR","USPA","USPR","USRI","USSC","USTN","USTX","USTXCE","USTXHO","USTXNO","USTXSO","USTXWP","USUT","USVA","USVT","USWA","USWI","USWV","USWY","CAAB","CABC","CANL","CAON","CAQC","AE","AR","AU","BR","CN","CO","CY","DE","EC","ECB","EG","ES","FR","GB","GR","HKG","HT","HU","ID","IL","IN","IND","IT","JM","JP","KR","KW","KZ","LT","LY","MA","MD","MX","MY","NG","NL","NZ","PA","PL","PT","PY","QA","RO","RU","SA","SV","TH","TR","TT","TW","UA","VE","VN","ZA","FPE","CMPIC","CMPZ2","ONADOD"];
+  function regionLabel(r) {
+    if (REGION_LABELS[r]) return REGION_LABELS[r];
+    if (/^US[A-Z]{2}$/.test(r) && US_STATES[r.slice(2)]) return US_STATES[r.slice(2)];
+    if (/^[A-Z]{2}$/.test(r)) { try { return regionNames?.of(r) || r; } catch { return r; } }
+    return r;
+  }
+  const regionSel = $("#region");
+  const groups = { "Everywhere": [], "United States": [], "Canada": [], "International": [], "Special": [] };
+  for (const r of REGIONS) {
+    const g = ["All","UnitedStates","International"].includes(r) ? "Everywhere" : r.startsWith("US") ? "United States" : r.startsWith("CA") && r.length === 4 ? "Canada" : ["FPE","CMPIC","CMPZ2","ONADOD"].includes(r) ? "Special" : "International";
+    groups[g].push(r);
+  }
+  for (const [g, list] of Object.entries(groups)) {
+    const og = document.createElement("optgroup"); og.label = g;
+    list.sort((a, b) => g === "Everywhere" ? 0 : regionLabel(a).localeCompare(regionLabel(b))).forEach((r) => og.appendChild(new Option(regionLabel(r), r)));
+    regionSel.appendChild(og);
+  }
+  if (!REGIONS.includes(region)) region = "All";
+  regionSel.value = region;
+  regionSel.addEventListener("change", () => {
+    region = regionSel.value; store.set("region", region);
+    if (!/^#(team-|event-|pit-team-|pit$|pit-schedule|pit-picks|pit-data)/.test(location.hash)) route();
+    if (q.value.trim()) q.dispatchEvent(new Event("input"));
+  });
+  const regionVar = () => (region === "All" ? null : region);
+
+  $("#theme").addEventListener("click", () => {
+    const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next; store.set("theme", next);
+    refreshTiles();
+  });
+
+  /* ---------------- search / autocomplete ---------------- */
+  const q = $("#q"), sug = $("#suggest");
+  let sugItems = [], sugIdx = -1, sugTimer, sugSeq = 0;
+  function renderSuggest(list, msg) {
+    sugItems = list; sugIdx = list.length ? 0 : -1;
+    if (msg) { sug.innerHTML = `<div class="empty">${esc(msg)}</div>`; sug.hidden = false; return; }
+    sug.innerHTML = list.map((t, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${i === 0}">
+      <span class="tn">${esc(t.number)}</span><span style="min-width:0"><div class="nm">${esc(t.name)}</div><div class="loc">${esc(place(t.location))}</div></span></button>`).join("");
+    sug.hidden = !list.length;
+  }
+  q.addEventListener("input", () => {
+    clearTimeout(sugTimer);
+    const v = q.value.trim();
+    if (!v) { sug.hidden = true; return; }
+    sugTimer = setTimeout(async () => {
+      const my = ++sugSeq;
+      try {
+        const d = await gql(searchQuery, { q: v, r: regionVar() });
+        if (my !== sugSeq) return;
+        let list = (d.teamsSearch || []);
+        // exact number match first
+        const n = parseInt(v, 10);
+        list.sort((a, b) => (b.number === n) - (a.number === n));
+        list = list.slice(0, 10);
+        renderSuggest(list, list.length ? null : `No teams match “${v}”${region !== "All" ? " in " + regionLabel(region) : ""}.`);
+      } catch (e) { if (my === sugSeq) renderSuggest([], "Search failed: " + e.message); }
+    }, 180);
+  });
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!sugItems.length) return; e.preventDefault();
+      sugIdx = (sugIdx + (e.key === "ArrowDown" ? 1 : -1) + sugItems.length) % sugItems.length;
+      [...sug.querySelectorAll("button")].forEach((b, i) => b.setAttribute("aria-selected", i === sugIdx));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (sugIdx >= 0 && sugItems[sugIdx] && !sug.hidden) return go(sugItems[sugIdx].number);
+      const n = parseInt(q.value, 10); if (n > 0) go(n);
+    } else if (e.key === "Escape") { sug.hidden = true; }
+  });
+  sug.addEventListener("mousedown", (e) => { const b = e.target.closest("button[data-i]"); if (b) { e.preventDefault(); go(sugItems[+b.dataset.i].number); } });
+  q.addEventListener("blur", () => setTimeout(() => (sug.hidden = true), 120));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== q && !/textarea|input/i.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); q.select(); }
+  });
+  const isPit = () => location.hash.startsWith("#pit");
+  function go(n) { sug.hidden = true; q.value = ""; q.blur(); location.hash = (isPit() ? "pit-team-" : "team-") + n; }
+  $("#home-link").addEventListener("click", (e) => { e.preventDefault(); if (isPit()) location.hash = "pit"; else { history.pushState("", "", location.pathname); route(); } });
+  document.addEventListener("click", (e) => {
+    const st = e.target.closest("[data-star]");
+    if (st) {
+      e.preventDefault(); e.stopPropagation();
+      const n = +st.dataset.star, on = toggleWatch(n, st.dataset.name, st.dataset.loc);
+      document.querySelectorAll(`[data-star="${n}"]`).forEach((b) => { b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; });
+      return;
+    }
+    const pk = e.target.closest("[data-pick]");
+    if (pk) { store.set("pitEvent", { season: +pk.dataset.season, code: pk.dataset.pick, name: pk.dataset.pname }); if (location.hash === "#pit") route(); return; }
+    const t = e.target.closest("[data-team]"); if (t) { e.preventDefault(); go(+t.dataset.team); }
+  });
+  $("#mode-scout").onclick = () => { if (isPit()) location.hash = store.get("lastScout", "") || "#"; };
+  $("#mode-pit").onclick = () => { if (!isPit()) location.hash = "pit"; };
+
+  /* ---------------- routing ---------------- */
+  window.addEventListener("hashchange", route);
+  let navSeq = 0;
+  const SCOUT_TABS = [["", "Home"], ["rankings", "Rankings"], ["events", "Events"], ["map", "Map"], ["compare", "Compare"]];
+  const PIT_TABS = [["pit", "Teams"], ["pit-schedule", "Schedule"], ["pit-picks", "Pick list"], ["pit-data", "Export & sync"]];
+  function drawNav() {
+    const pit = isPit(), cur = location.hash.slice(1);
+    $("#mode-scout").classList.toggle("on", !pit); $("#mode-pit").classList.toggle("on", pit);
+    document.body.classList.toggle("pit-mode", pit);
+    q.placeholder = pit ? "Jump to a team at this event — number or name" : "Team number or name — try 19234 or “Knight”";
+    const pe = store.get("pitEvent", null);
+    $("#subnav").innerHTML = (pit ? PIT_TABS : SCOUT_TABS).map(([h, l]) => {
+      const on = pit ? cur === h || (h === "pit" && cur.startsWith("pit-team")) : h === "" ? cur === "" : cur === h || (h === "events" && cur.startsWith("event-"));
+      return `<a href="#${h}" class="${on ? "on" : ""}">${l}</a>`;
+    }).join("") + (pit && pe ? `<span class="subnav-ev">${esc(pe.name)} · <a href="#pit-choose">Change event</a></span>` : "");
+  }
+  function route() {
+    const h = location.hash;
+    navSeq++;
+    window.scrollTo(0, 0);
+    destroyMaps(); tip.hidden = true;
+    if (!h.startsWith("#pit")) store.set("lastScout", h);
+    drawNav();
+    let m;
+    if ((m = h.match(/^#team-(\d+)$/))) return renderTeam(+m[1]);
+    if ((m = h.match(/^#event-([A-Za-z0-9]+)$/))) return renderEvent(m[1].toUpperCase());
+    if ((m = h.match(/^#pit-team-(\d+)$/))) return renderPitTeam(+m[1]);
+    switch (h) {
+      case "#rankings": return renderRankings();
+      case "#events": return renderEvents();
+      case "#map": return renderMap();
+      case "#compare": return renderCompare();
+      case "#pit": case "#pit-schedule": case "#pit-picks": case "#pit-data": case "#pit-choose": return renderPit(h.slice(1));
+      default: return renderHome();
+    }
+  }
+
+  /* ---------------- HOME ---------------- */
+  async function renderHome() {
+    document.title = "Pit Scout";
+    const sName = SEASONS.find((s) => s.y === season).name;
+    app.innerHTML = `
+      <section class="home-hero">
+        <h1>Scout any team <em>before</em> alliance selection.</h1>
+        <p>Search by team number or name, or press <kbd>/</kbd>. Profiles show world OPR ranks, a per-game scoring breakdown, consistency, penalties, every match and award. Notes and the watchlist stay in this browser.</p>
+      </section>
+      <div class="modecards">
+        <section class="panel modecard"><h3>Scout mode</h3><p>Research from anywhere. Rank every team in a region, find a competition and see who’s registered, compare teams, or map where they are.</p>
+          <div class="links"><a class="btn primary" href="#rankings">Region rankings</a><a class="btn" href="#events">Find a competition</a><a class="btn" href="#map">Map</a></div></section>
+        <section class="panel modecard"><h3>Pit mode</h3><p>At the event. Check off teams as you visit their pits, fill a quick touch-friendly form with a robot photo, see predicted scores for every match, and build your pick list.</p>
+          <div class="links"><a class="btn good" href="#pit">Open pit mode</a>${store.get("pitEvent", null) ? `<span class="note-sm" style="margin:0;align-self:center">Current: ${esc(store.get("pitEvent").name)}</span>` : ""}</div></section>
+      </div>
+      ${watch.length ? `<section class="panel"><h2>Your watchlist <span class="chip">${watch.length}</span></h2><div class="cards" id="watch-cards"></div></section>` : ""}
+      ${compare.length ? `<section class="panel"><h2>Compare tray <a class="btn primary" href="#compare">Compare ${compare.length} team${compare.length > 1 ? "s" : ""} →</a></h2><div class="empty-state num">${compare.map(esc).join(" · ")}</div></section>` : ""}
+      <section class="panel"><h2>Top teams by OPR · ${esc(regionLabel(region))} · ${esc(sName)} <span style="display:flex;gap:8px"><a class="btn" href="#rankings">Full rankings →</a><a class="btn" href="#map">Map →</a></span></h2><div class="cards" id="top-cards">${Array.from({ length: 8 }, () => `<div class="skel" style="height:96px"></div>`).join("")}</div></section>`;
+    if (watch.length) {
+      $("#watch-cards").innerHTML = watch.map((t) => `<button class="tcard" data-team="${esc(t.number)}"><span class="tn">${esc(t.number)}</span><span class="nm">${esc(t.name)}</span><span class="sub">${esc(t.loc || "")}</span>${(store.get("note:" + t.number, {}).tags || []).length ? `<span class="opr">${esc(store.get("note:" + t.number, {}).tags.join(" · "))}</span>` : ""}</button>`).join("");
+    }
+    const mySeason = season, myRegion = region;
+    try {
+      const d = await gql(rankQuery(season), { s: season, r: regionVar(), k: 0 });
+      if (mySeason !== season || myRegion !== region || (location.hash && location.hash !== "#")) return;
+      const seen = new Set(), rows = [];
+      for (const r of d.tepRecords.data) { const x = r.data; if (seen.has(x.teamNumber)) continue; seen.add(x.teamNumber); rows.push(x); if (rows.length === 12) break; }
+      $("#top-cards").innerHTML = rows.length ? rows.map((x, i) => `<button class="tcard" data-team="${x.teamNumber}"><span class="tn">${x.teamNumber}</span><span class="nm">${esc(x.team?.name)}</span><span class="sub">${esc(place(x.team?.location))}</span><span class="opr">#${i + 1} · best event OPR ${fmt(x.stats?.opr?.totalPointsNp)}</span></button>`).join("")
+        : `<div class="empty-state">No scored events in ${esc(regionLabel(region))} for this season yet. Pick another region or an earlier season from the menus above.</div>`;
+    } catch (e) {
+      const el = $("#top-cards"); if (el) el.innerHTML = `<div class="empty-state">Couldn’t load rankings: ${esc(e.message)}</div>`;
+    }
+  }
+
+  /* ---------------- TEAM ---------------- */
+  let teamSeq = 0;
+  async function renderTeam(n) {
+    const my = ++teamSeq;
+    app.innerHTML = `<div class="panel skel" style="height:160px"></div><div class="skel" style="height:120px"></div><div class="grid-2"><div class="skel" style="height:320px"></div><div class="skel" style="height:320px"></div></div>`;
+    let t, F;
+    try {
+      F = await groupFields(season);
+      const d = await gql(teamQuery(season, F), { n, s: season });
+      t = d.teamByNumber;
+    } catch (e) {
+      if (my !== teamSeq) return;
+      app.innerHTML = `<section class="panel err"><h2>Couldn’t load team ${esc(n)}</h2><p>${esc(e.message)}</p><p class="note-sm">Check your connection and try again. FTCScout may be briefly unavailable.</p><button class="btn" id="retry">Try again</button></section>`;
+      $("#retry").onclick = () => renderTeam(n);
+      return;
+    }
+    if (my !== teamSeq) return;
+    if (!t) {
+      app.innerHTML = `<section class="panel err"><h2>No team ${esc(n)}</h2><p>FTC has no team registered with that number. Search by name instead, or check the number.</p></section>`;
+      return;
+    }
+    document.title = `${t.number} ${t.name} · Pit Scout`;
+    const qs = t.quickStats;
+    const tier = qs ? tierFor(qs.tot.rank, qs.count) : null;
+    const watched = watch.some((w) => w.number === t.number);
+    const inCmp = compare.includes(t.number);
+    const sName = SEASONS.find((s) => s.y === season).name;
+
+    // events sorted by date
+    const events = [...t.events].sort((a, b) => (a.event?.start || "").localeCompare(b.event?.start || ""));
+    const evMap = Object.fromEntries(events.map((e) => [e.eventCode, e.event]));
+    // matches
+    const matches = t.matches.filter((p) => p.match?.hasBeenPlayed && p.match.scores && p.match.scores.red)
+      .map((p) => {
+        const m = p.match, red = m.scores.red.totalPointsNp, blue = m.scores.blue.totalPointsNp;
+        const mine = p.alliance === "Red" ? red : blue, opp = p.alliance === "Red" ? blue : red;
+        const partners = m.teams.filter((x) => x.alliance === p.alliance && x.teamNumber !== t.number).map((x) => x.teamNumber);
+        const opps = m.teams.filter((x) => x.alliance !== p.alliance).map((x) => x.teamNumber);
+        return { m, alliance: p.alliance, mine, opp, red, blue, partners, opps, res: mine > opp ? "win" : mine < opp ? "loss" : "tie", ev: evMap[m.eventCode] };
+      })
+      .sort((a, b) => (a.ev?.start || "").localeCompare(b.ev?.start || "") || a.m.eventCode.localeCompare(b.m.eventCode) || (LEVEL_ORDER[a.m.tournamentLevel] ?? 1) - (LEVEL_ORDER[b.m.tournamentLevel] ?? 1) || a.m.series - b.m.series || a.m.matchNum - b.m.matchNum);
+    const W = matches.filter((x) => x.res === "win").length, L = matches.filter((x) => x.res === "loss").length, T = matches.length - W - L;
+    const avg = matches.length ? matches.reduce((s, x) => s + x.mine, 0) / matches.length : null;
+    const hi = matches.length ? Math.max(...matches.map((x) => x.mine)) : null;
+
+    // ---- key numbers ----
+    const statEvents = events.filter((e) => e.stats && e.stats.opr);
+    const bestEv = statEvents.reduce((b, e) => (!b || e.stats.opr.totalPointsNp > b.stats.opr.totalPointsNp ? e : b), null);
+    const recOf = (arr) => { const w = arr.filter((x) => x.res === "win").length, l = arr.filter((x) => x.res === "loss").length; return { w, l, t: arr.length - w - l, n: arr.length }; };
+    const qRec = recOf(matches.filter((x) => x.m.tournamentLevel === "Quals")), pRec = recOf(matches.filter((x) => x.m.tournamentLevel !== "Quals"));
+    const sd = matches.length > 1 ? Math.sqrt(matches.reduce((a, x) => a + (x.mine - avg) ** 2, 0) / (matches.length - 1)) : null;
+    const margin = matches.length ? matches.reduce((a, x) => a + (x.mine - x.opp), 0) / matches.length : null;
+    const bestRank = statEvents.reduce((b, e) => (!b || e.stats.rank < b.stats.rank ? e : b), null);
+    const pen = bestEv && F.includes("penaltyPointsCommitted") ? bestEv.stats.opr.penaltyPointsCommitted : null;
+    const oprSeries = statEvents.map((e) => e.stats.opr.totalPointsNp);
+    const trend = oprSeries.length >= 2 ? oprSeries[oprSeries.length - 1] - oprSeries[0] : null;
+    const qm = statEvents.reduce((a, e) => a + (e.stats.qualMatchesPlayed || 0), 0);
+    const avgRp = qm ? statEvents.reduce((a, e) => a + e.stats.rp * (e.stats.qualMatchesPlayed || 0), 0) / qm : null;
+    const eventWins = t.awards.filter((a) => a.type === "Winner" || a.type === "DivisionWinner").length;
+    const spark = (vals) => {
+      if (vals.length < 2) return "";
+      const lo = Math.min(...vals), hi2 = Math.max(...vals), r = hi2 - lo || 1;
+      const pts = vals.map((v, i) => `${(4 + i * 92 / (vals.length - 1)).toFixed(1)},${(22 - (v - lo) / r * 18).toFixed(1)}`);
+      return `<svg viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${pts[pts.length - 1].split(",")[0]}" cy="${pts[pts.length - 1].split(",")[1]}" r="2.5" fill="var(--accent)"/></svg>`;
+    };
+    const keyTile = (lbl, val, sub, cls = "", extra = "") => `<div class="key ${cls}"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub" title="${esc(sub)}">${esc(sub)}</div>${extra}</div>`;
+    const pctTxt = (r) => (r.n ? Math.round(100 * (r.w + r.t / 2) / r.n) + "%" : "—");
+    const allRec = recOf(matches);
+    const keysHtml = [
+      keyTile("Win rate", pctTxt(allRec), `${allRec.w}-${allRec.l}-${allRec.t} in ${allRec.n} matches`, allRec.n && allRec.w / allRec.n >= .6 ? "good" : ""),
+      keyTile("Quals record", qRec.n ? `${qRec.w}-${qRec.l}-${qRec.t}` : "—", qRec.n ? `${pctTxt(qRec)} wins in qualification` : "No quals played"),
+      keyTile("Playoff record", pRec.n ? `${pRec.w}-${pRec.l}-${pRec.t}` : "—", `${eventWins} event win${eventWins === 1 ? "" : "s"}`, eventWins ? "good" : ""),
+      keyTile("Avg alliance score", fmt(avg), hi != null ? `High ${hi} · no penalties` : "No scored matches"),
+      keyTile("Avg margin", margin == null ? "—" : (margin > 0 ? "+" : "") + fmt(margin), "Points ahead of opponents per match", margin > 0 ? "good" : margin < 0 ? "bad" : ""),
+      keyTile("Consistency", sd == null ? "—" : "±" + fmt(sd, 0), sd == null ? "Needs 2+ matches" : `Score spread · ${avg && sd / avg < .25 ? "steady" : avg && sd / avg < .45 ? "some swings" : "streaky"}`),
+      keyTile("Penalties given", pen == null ? "—" : fmt(pen), "Foul points handed to opponents per match (OPR)", pen != null && pen > 5 ? "bad" : ""),
+      keyTile("Best finish", bestRank ? "#" + bestRank.stats.rank : "—", bestRank ? bestRank.event?.name || bestRank.eventCode : "No ranked events"),
+      keyTile("OPR trend", trend == null ? (oprSeries.length ? fmt(oprSeries[0]) : "—") : (trend >= 0 ? "+" : "") + fmt(trend), trend == null ? "Needs 2+ events" : "First event to latest", trend > 0 ? "good" : trend < 0 ? "bad" : "", spark(oprSeries)),
+      keyTile("Avg ranking points", avgRp == null ? "—" : fmt(avgRp, 2), "Per qualification match"),
+    ].join("");
+
+    const statCard = (lbl, s, main) => `<div class="stat ${main ? "main" : ""}"><div class="lbl">${lbl}</div>
+      <div class="val">${s ? fmt(s.value) : "—"}</div><div class="rk">${s ? `#${s.rank.toLocaleString()} of ${qs.count.toLocaleString()}` : "no data"}</div>
+      <div class="bar"><i style="width:${s ? pct(s.rank, qs.count).toFixed(1) : 0}%"></i></div></div>`;
+
+    app.innerHTML = `
+      <section class="panel hero">
+        <div class="plate num">${t.number}</div>
+        <div style="min-width:0">
+          <h1>${esc(t.name)}</h1>
+          <div class="meta">
+            ${t.location ? `<span>📍 ${esc(place(t.location))}</span>` : ""}
+            <span>Rookie year <b class="num">${esc(t.rookieYear ?? "—")}</b></span>
+            ${t.schoolName && !/unknown|family\/community/i.test(t.schoolName) ? `<span>${esc(t.schoolName)}</span>` : ""}
+          </div>
+          ${t.sponsors?.length ? `<div class="meta"><span>Sponsors: ${esc(t.sponsors.slice(0, 4).join(", "))}${t.sponsors.length > 4 ? ` +${t.sponsors.length - 4}` : ""}</span></div>` : ""}
+          ${tier ? `<div class="tier" style="color:${tier.c};background:${tier.bg}"><i></i>${esc(tier.label)} worldwide</div>` : `<div class="tier" style="color:var(--muted);background:var(--surface-2)"><i></i>No ranked play in ${esc(sName)}</div>`}
+        </div>
+        <div class="hero-actions">
+          <button class="btn ${watched ? "on" : ""}" id="watch-btn">${watched ? "★ Watching" : "☆ Watch"}</button>
+          <button class="btn ${inCmp ? "on" : ""}" id="cmp-btn">${inCmp ? "✓ In compare" : "+ Compare"}</button>
+          <a class="btn" href="https://ftcscout.org/teams/${t.number}" target="_blank" rel="noopener">FTCScout ↗</a>
+          ${t.website && /^https?:\/\//.test(t.website) ? `<a class="btn" href="${esc(t.website)}" target="_blank" rel="noopener">Website ↗</a>` : ""}
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Season OPR · ${esc(sName)} <span class="chip">best event</span></h2>
+        <div class="stats">
+          ${statCard("Total NP", qs?.tot, true)}${statCard("Auto", qs?.auto)}${statCard("TeleOp", qs?.dc)}${statCard("Endgame", qs?.eg)}
+        </div>
+        <div class="note-sm">${qs ? `OPR estimates how many points this team adds to its alliance each match, without penalties. Bars show percentile among ${qs.count.toLocaleString()} teams with matches.` : `This team hasn’t played scored matches in ${esc(sName)} yet. Try an earlier season from the menu at the top.`}</div>
+      </section>
+
+      <section class="panel">
+        <h2>Key numbers · ${esc(sName)}</h2>
+        <div class="keys">${keysHtml}</div>
+      </section>
+
+      <section class="panel">
+        <h2>Scoring breakdown ${statEvents.length ? `<select class="inp sel" id="bd-ev" aria-label="Event for breakdown">${statEvents.map((e) => `<option value="${esc(e.eventCode)}" ${e === bestEv ? "selected" : ""}>${esc(e.event?.name || e.eventCode)}${e === bestEv ? " (best)" : ""}</option>`).join("")}</select>` : ""}</h2>
+        <div class="table-box" id="bd">${statEvents.length ? "" : `<div class="empty-state">No scored events in ${esc(sName)} yet.</div>`}</div>
+        ${statEvents.length ? `<p class="note-sm">OPR is the points this team adds per match in each part of the game. Alliance avg is what their alliances scored there. Ranking-point rows show how often their alliance earned that RP.</p>` : ""}
+      </section>
+
+      <div class="grid-2">
+        <section class="panel">
+          <h2>Match timeline <span class="filters" id="mf"></span></h2>
+          <div class="chart-box" id="chart"></div>
+          <div class="legend"><span><i style="background:var(--good)"></i>Win</span><span><i style="background:var(--red)"></i>Loss</span><span><i style="background:var(--muted)"></i>Tie</span><span><i style="background:var(--line);height:2px"></i>Opponent score</span></div>
+        </section>
+        <section class="panel">
+          <h2>Scouting notes <span class="saved num" id="saved"></span></h2>
+          <div class="tags" id="tags"></div>
+          <textarea id="note" placeholder="Drivetrain, auto paths, cycle speed, reliability, driver skill, who to talk to in the pits…"></textarea>
+          <div class="note-sm">Saved automatically in this browser only.</div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <h2>Events <span class="chip">${events.length}</span></h2><div id="team-events">
+        ${events.length ? `<div class="table-box"><table>
+          <thead><tr><th>Event</th><th>Date</th><th class="r">Rank</th><th class="r">W-L-T</th><th class="r">RP</th><th class="r">OPR</th><th class="r">Avg</th><th class="r">Max</th><th class="r" title="Standard deviation of alliance score: lower is steadier">±Dev</th><th class="r" title="Penalty points given to opponents per match (OPR)">Pen</th></tr></thead>
+          <tbody>${events.map((e) => {
+            const s = e.stats, ev = e.event || {};
+            const status = ev.ongoing ? `<span class="chip live">Live</span>` : !ev.started ? `<span class="chip up">Upcoming</span>` : "";
+            return `<tr><td><div class="ev-name">${esc(ev.name || e.eventCode)} ${status}</div><div class="ev-sub">${esc(ev.type || "")} · ${esc(place(ev.location))}</div></td>
+              <td class="num" style="white-space:nowrap">${esc(dateFmt(ev.start))}</td>
+              <td class="r"><span class="rankpill ${s && s.rank <= 4 ? "top" : ""}">${s ? "#" + s.rank : "—"}</span></td>
+              <td class="r num">${s ? `${s.wins}-${s.losses}-${s.ties}` : "—"}</td>
+              <td class="r num">${s ? fmt(s.rp, 2) : "—"}</td>
+              <td class="r num"><b>${s ? fmt(s.opr?.totalPointsNp) : "—"}</b></td>
+              <td class="r num">${s ? fmt(s.avg?.totalPointsNp) : "—"}</td>
+              <td class="r num">${s ? fmt(s.max?.totalPointsNp, 0) : "—"}</td>
+              <td class="r num">${s?.dev ? fmt(s.dev.totalPointsNp) : "—"}</td>
+              <td class="r num">${s?.opr?.penaltyPointsCommitted != null ? fmt(s.opr.penaltyPointsCommitted) : "—"}</td></tr>`;
+          }).join("")}</tbody></table></div>` : `<div class="empty-state">Not registered for any events in ${esc(sName)}.</div>`}</div>
+      </section>
+
+      <section class="panel">
+        <h2>Home &amp; travel map <span class="map-status" id="tmap-status">Placing locations…</span></h2>
+        <div class="map mini" id="tmap"></div>
+        <div class="map-legend"><span><i style="background:var(--accent)"></i>Team home</span><span><i style="background:var(--blue)"></i>Event this season</span></div>
+      </section>
+
+      <div class="grid-2">
+        <section class="panel">
+          <h2>Match log <span class="chip">${matches.length}</span></h2>
+          ${matches.length ? `<div class="matches" id="mlog"></div>` : `<div class="empty-state">No scored matches yet.</div>`}
+        </section>
+        <section class="panel">
+          <h2>Awards <span class="chip">${t.awards.length}</span></h2>
+          ${t.awards.length ? `<div class="awards">${t.awards.map((a) => `<div class="award"><div class="medal">${a.placement > 1 ? esc(ordinal(a.placement)) : "★"}</div><div><div class="a1">${esc(awardName(a.type))}${a.placement > 1 ? ` · ${esc(ordinal(a.placement))} place` : ""}</div><div class="a2">${esc(evMap[a.eventCode]?.name || a.eventCode)}${a.divisionName ? " · " + esc(a.divisionName) : ""}</div></div></div>`).join("")}</div>` : `<div class="empty-state">No awards in ${esc(sName)} yet.</div>`}
+        </section>
+      </div>`;
+
+    cardify(app.querySelector("#team-events table"));
+    // actions
+    $("#watch-btn").onclick = () => {
+      const i = watch.findIndex((w) => w.number === t.number);
+      if (i >= 0) watch.splice(i, 1); else watch.unshift({ number: t.number, name: t.name, loc: place(t.location) });
+      store.set("watch", watch);
+      const b = $("#watch-btn"), on = i < 0; b.classList.toggle("on", on); b.textContent = on ? "★ Watching" : "☆ Watch";
+    };
+    $("#cmp-btn").onclick = () => {
+      const i = compare.indexOf(t.number);
+      if (i >= 0) compare.splice(i, 1); else { compare.push(t.number); if (compare.length > 4) compare.shift(); }
+      store.set("compare", compare);
+      if (i < 0) location.hash = "compare"; else { const b = $("#cmp-btn"); b.classList.remove("on"); b.textContent = "+ Compare"; }
+    };
+
+    // notes
+    const TAGS = ["Strong auto", "Fast cycles", "Consistent", "Good endgame", "Defense", "Breaks down", "Alliance pick", "Avoid"];
+    const note = store.get("note:" + t.number, { text: "", tags: [] });
+    const ta = $("#note"); ta.value = note.text || "";
+    const drawTags = () => { $("#tags").innerHTML = TAGS.map((g) => `<button type="button" class="${note.tags.includes(g) ? "on" : ""}" data-tag="${esc(g)}">${esc(g)}</button>`).join(""); };
+    drawTags();
+    let saveT;
+    const save = () => { note.updated = Date.now(); store.set("note:" + t.number, note); const s = $("#saved"); if (s) s.textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+    ta.addEventListener("input", () => { note.text = ta.value; clearTimeout(saveT); saveT = setTimeout(save, 400); });
+    $("#tags").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tag]"); if (!b) return;
+      const g = b.dataset.tag; note.tags = note.tags.includes(g) ? note.tags.filter((x) => x !== g) : [...note.tags, g];
+      drawTags(); save();
+    });
+
+    // match log + chart with event filter
+    const codes = [...new Set(matches.map((x) => x.m.eventCode))];
+    let filter = "all";
+    const mf = $("#mf");
+    if (codes.length > 1) {
+      mf.innerHTML = `<button class="on" data-f="all">All</button>` + codes.map((c) => `<button data-f="${esc(c)}" title="${esc(evMap[c]?.name || c)}">${esc(c)}</button>`).join("");
+      mf.onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; [...mf.children].forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+    }
+    function draw() {
+      const list = filter === "all" ? matches : matches.filter((x) => x.m.eventCode === filter);
+      drawChart($("#chart"), list);
+      const log = $("#mlog");
+      if (log) log.innerHTML = [...list].reverse().map((x) => {
+        const tl = (arr) => arr.map((n) => `<button class="teamlink" data-team="${n}">${n}</button>`).join(", ");
+        return `<div class="m ${x.res}"><span class="d">${esc(x.m.description)}</span>
+          <span class="teams">with <b>${tl(x.partners) || "—"}</b> vs ${tl(x.opps)}<br><span style="font-size:11px">${esc(x.ev?.name || x.m.eventCode)}</span></span>
+          <span class="sc"><span class="rd">${x.red}</span> – <span class="bl">${x.blue}</span></span></div>`;
+      }).join("");
+    }
+    draw();
+    if (statEvents.length) {
+      const drawBd = () => {
+        const e = statEvents.find((x) => x.eventCode === $("#bd-ev").value) || bestEv;
+        $("#bd").innerHTML = breakdownHtml(e.stats, F);
+      };
+      $("#bd-ev").onchange = drawBd; drawBd();
+    }
+    drawTeamMap(t, events, my);
+  }
+
+  /* ---------------- scoring breakdown ---------------- */
+  const FIELD_LABELS = { totalPointsNp: "Total (no penalties)", totalPoints: "Total incl. penalties", autoPoints: "Auto total", dcPoints: "TeleOp total",
+    penaltyPointsCommitted: "Penalty points given away", penaltyPointsByOpp: "Penalty points received", majorsCommittedPoints: "Major fouls given (pts)", minorsCommittedPoints: "Minor fouls given (pts)",
+    majorsByOppPoints: "Major fouls received (pts)", minorsByOppPoints: "Minor fouls received (pts)" };
+  const fieldCat = (f) => (/Rp$/.test(f) ? "Ranking points" : /Committed|ByOpp/.test(f) ? "Penalties" : /^total/.test(f) ? "Totals" : /^auto/.test(f) ? "Auto" : /^dc/.test(f) ? "TeleOp" : "Other");
+  function fieldLabel(f) {
+    if (FIELD_LABELS[f]) return FIELD_LABELS[f];
+    let x = f.replace(/^(auto|dc)/, "").replace(/Points/g, "").replace(/Individual$/, " (this robot)").replace(/Rp$/, " RP").replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim();
+    return x ? x[0].toUpperCase() + x.slice(1).toLowerCase().replace(/ rp$/, " RP") : f;
+  }
+  function breakdownHtml(st, F) {
+    const cats = ["Totals", "Auto", "TeleOp", "Ranking points", "Penalties", "Other"];
+    const total = st.opr?.totalPointsNp || 1;
+    const fields = F.filter((f) => st.opr?.[f] != null || st.avg?.[f] != null);
+    return `<table><thead><tr><th>Component</th><th class="r">OPR</th><th style="width:30%"></th><th class="r">Alliance avg</th></tr></thead><tbody>${cats.map((c) => {
+      const fs = fields.filter((f) => fieldCat(f) === c);
+      if (!fs.length) return "";
+      return `<tr class="bd-cat"><td colspan="4">${c}</td></tr>` + fs.map((f) => {
+        const o = st.opr?.[f], a = st.avg?.[f];
+        if (c === "Ranking points") return `<tr><td>${esc(fieldLabel(f))}</td><td class="r num">—</td><td><div class="bd-bar"><i style="width:${Math.max(0, Math.min(100, (a || 0) * 100)).toFixed(0)}%;background:var(--good)"></i></div></td><td class="r num">${a == null ? "—" : Math.round(a * 100) + "% of matches"}</td></tr>`;
+        const w = c === "Penalties" || o == null ? 0 : Math.max(0, Math.min(100, o / total * 100));
+        return `<tr><td>${esc(fieldLabel(f))}</td><td class="r num"><b>${fmt(o)}</b></td><td>${c === "Penalties" ? "" : `<div class="bd-bar"><i style="width:${w.toFixed(1)}%"></i></div>`}</td><td class="r num">${fmt(a)}</td></tr>`;
+      }).join("");
+    }).join("")}</tbody></table>`;
+  }
+
+  /* ---------------- chart ---------------- */
+  const tip = $("#tip");
+  function drawChart(box, list) {
+    if (!list.length) { box.innerHTML = `<div class="empty-state" style="padding:40px 0;text-align:center">No scored matches to chart.</div>`; return; }
+    const Wd = Math.max(560, list.length * 14 + 60), H = 240, pl = 40, pr = 12, pt = 14, pb = 28;
+    const max = Math.max(10, ...list.map((x) => Math.max(x.mine, x.opp)));
+    const niceStep = [10, 20, 25, 50, 100, 200][[10, 20, 25, 50, 100, 200].findIndex((s) => max / s <= 6)] || 250;
+    const top = Math.ceil(max / niceStep) * niceStep;
+    const y = (v) => pt + (H - pt - pb) * (1 - v / top);
+    const step = (Wd - pl - pr) / list.length, bw = Math.max(3, Math.min(18, step * .7));
+    const x = (i) => pl + step * i + step / 2;
+    let g = "";
+    for (let v = 0; v <= top; v += niceStep) g += `<line x1="${pl}" x2="${Wd - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1" ${v ? 'stroke-dasharray="2 4"' : ""}/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    // event separators + labels
+    let prev = null;
+    list.forEach((m, i) => {
+      if (m.m.eventCode !== prev) {
+        if (prev !== null) g += `<line x1="${pl + step * i}" x2="${pl + step * i}" y1="${pt}" y2="${H - pb}" stroke="var(--muted)" stroke-opacity=".35" stroke-width="1"/>`;
+        g += `<text x="${pl + step * i + 4}" y="${H - 8}">${esc(m.m.eventCode)}</text>`;
+        prev = m.m.eventCode;
+      }
+    });
+    const col = { win: "var(--good)", loss: "var(--red)", tie: "var(--muted)" };
+    let bars = "", opp = "";
+    list.forEach((m, i) => {
+      bars += `<rect data-i="${i}" x="${x(i) - bw / 2}" y="${y(m.mine)}" width="${bw}" height="${Math.max(1, y(0) - y(m.mine))}" rx="2" fill="${col[m.res]}" fill-opacity="${m.m.tournamentLevel === "Quals" ? .85 : 1}"/>`;
+      opp += `${i ? "L" : "M"}${x(i).toFixed(1)},${y(m.opp).toFixed(1)}`;
+    });
+    // rolling average (5)
+    let roll = "";
+    list.forEach((m, i) => { const s = list.slice(Math.max(0, i - 4), i + 1); const a = s.reduce((t, z) => t + z.mine, 0) / s.length; roll += `${i ? "L" : "M"}${x(i).toFixed(1)},${y(a).toFixed(1)}`; });
+    box.innerHTML = `<svg viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none" style="min-width:${Math.min(Wd, 900)}px" role="img" aria-label="Alliance score per match">
+      ${g}${bars}
+      <path d="${opp}" fill="none" stroke="var(--muted)" stroke-opacity=".55" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="${roll}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="${pl}" y="${pt}" width="${Wd - pl - pr}" height="${H - pt - pb}" fill="transparent" id="hit"/>
+    </svg>`;
+    if (!box.nextElementSibling.querySelector(".roll")) box.nextElementSibling.insertAdjacentHTML("beforeend", `<span class="roll"><i style="background:var(--accent);height:3px"></i>5-match rolling avg</span>`);
+    const svg = box.querySelector("svg");
+    const hit = (e) => {
+      const r = svg.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width * Wd;
+      const i = Math.floor((px - pl) / step); const m = list[i];
+      if (!m) { tip.hidden = true; return; }
+      tip.innerHTML = `<b>${esc(m.m.description)}</b> · ${esc(m.ev?.name || m.m.eventCode)}<br>${m.alliance} alliance: <b>${m.mine}</b> vs ${m.opp} · ${m.res.toUpperCase()}<br>Partner: ${esc(m.partners.join(", ") || "—")}`;
+      tip.hidden = false;
+      tip.style.left = Math.min(innerWidth - 250, e.clientX + 12) + "px"; tip.style.top = (e.clientY + 14) + "px";
+    };
+    svg.addEventListener("pointermove", hit);
+    svg.addEventListener("pointerleave", () => (tip.hidden = true));
+  }
+
+
+  /* ---------------- geocoding ---------------- */
+  const COUNTRY_CODES = {};
+  if (regionNames) {
+    const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (const a of A) for (const b of A) { const c = a + b; try { const n = regionNames.of(c); if (n && n !== c) COUNTRY_CODES[n.toLowerCase()] = c; } catch {} }
+  }
+  Object.assign(COUNTRY_CODES, { "usa": "US", "united states": "US", "united kingdom": "GB", "south korea": "KR", "korea": "KR", "türkiye": "TR", "turkey": "TR", "chinese taipei": "TW", "taiwan": "TW", "russia": "RU", "vietnam": "VN", "ivory coast": "CI", "macedonia": "MK", "north macedonia": "MK", "swaziland": "SZ", "eswatini": "SZ", "czech republic": "CZ", "czechia": "CZ", "bosnia-herzegovina": "BA", "laos": "LA", "syria": "SY", "iran": "IR", "north korea": "KP", "palestine": "PS", "democratic republic of the congo": "CD", "cape verde": "CV", "brunei": "BN", "bolivia": "BO", "venezuela": "VE", "moldova": "MD", "tanzania": "TZ", "sint maarten": "SX", "hong kong": "HK" });
+  const countryCode = (name) => COUNTRY_CODES[String(name || "").trim().toLowerCase()] || null;
+  const geoMem = new Map();
+  const geoKey = (l) => [l.city, l.state, l.country].map((x) => String(x || "").trim().toLowerCase()).join("|");
+  async function omSearch(name, cc) {
+    if (!name || name.length < 2) return [];
+    const u = "https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=" + encodeURIComponent(name) + (cc ? "&countryCode=" + cc : "");
+    for (let attempt = 0; attempt < 4; attempt++) {
+      let r;
+      try { r = await fetch(u); } catch { await new Promise((res) => setTimeout(res, 1000 * (attempt + 1))); continue; } // rate-limited replies arrive without CORS headers
+      if (r.status === 429) { await new Promise((res) => setTimeout(res, 1000 * (attempt + 1))); continue; }
+      if (!r.ok) throw new Error("geocoder HTTP " + r.status);
+      return (await r.json()).results || [];
+    }
+    return [];
+  }
+  function geocode(loc) {
+    if (!loc || !loc.city && !loc.state && !loc.country) return Promise.resolve(null);
+    const key = geoKey(loc);
+    if (geoMem.has(key)) return geoMem.get(key);
+    const stored = store.get("geo:" + key, undefined);
+    if (stored !== undefined) { const p = Promise.resolve(stored || null); geoMem.set(key, p); return p; }
+    const p = (async () => {
+      const cc = countryCode(loc.country);
+      const st = String(loc.state || "").trim().toUpperCase();
+      const adminName = (cc === "US" ? US_STATES[st] : cc === "CA" ? CA_PROV[st] : null);
+      const pick = (res) => {
+        if (!res.length) return null;
+        const want = adminName?.toLowerCase();
+        const m = want ? res.find((x) => (x.admin1 || "").toLowerCase().includes(want))
+          : (st.length > 2 && res.find((x) => (x.admin1 || "").toLowerCase().includes(st.toLowerCase()))) || res[0];
+        if (!m) return null;
+        return [+m.latitude.toFixed(4), +m.longitude.toFixed(4)];
+      };
+      const raw = String(loc.city || "").trim();
+      const variants = [...new Set([raw, raw.split(",")[0], raw.split(",").pop(), raw.replace(/^(or\.|mun\.|г\.|g\.)\s*/i, ""), raw.replace(/\(.*?\)/g, "")].map((x) => x.trim()).filter((x) => x.length > 1))];
+      for (const v of variants) {
+        const hit = pick(await omSearch(v, cc));
+        if (hit) return hit;
+      }
+      return null;
+    })().then((v) => { store.set("geo:" + key, v || 0); return v; }, () => { geoMem.delete(key); return null; });
+    geoMem.set(key, p);
+    return p;
+  }
+  async function pool(items, fn, n, onEach, alive = () => true) {
+    let i = 0, done = 0;
+    await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (i < items.length && alive()) { const k = i++; await fn(items[k], k); done++; onEach && onEach(done, items.length); }
+    }));
+  }
+  const haversine = (a, b) => {
+    const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  };
+
+  /* ---------------- leaflet helpers ---------------- */
+  const maps = [];
+  const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  const tileUrl = (kind = "Base") => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${isDark() ? "Dark" : "Light"}_Gray_${kind}/MapServer/tile/{z}/{y}/{x}`;
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function makeMap(el, opts = {}) {
+    if (!window.L) { el.innerHTML = `<div class="empty-state" style="padding:24px">The map library didn’t load. Check your internet connection and reload the page.</div>`; return null; }
+    const map = L.map(el, { worldCopyJump: true, scrollWheelZoom: opts.scroll ?? true, ...opts }).setView([25, 0], 2);
+    map._tiles = L.tileLayer(tileUrl(), { maxZoom: 16, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors' }).addTo(map);
+    map._labels = L.tileLayer(tileUrl("Reference"), { maxZoom: 16, pane: "shadowPane" }).addTo(map);
+    maps.push(map);
+    setTimeout(() => map.invalidateSize(), 50);
+    return map;
+  }
+  function destroyMaps() { while (maps.length) { try { maps.pop().remove(); } catch {} } }
+  function refreshTiles() { maps.forEach((m) => { m._tiles?.setUrl(tileUrl()); m._labels?.setUrl(tileUrl("Reference")); }); }
+  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refreshTiles); } catch {}
+
+  /* ---------------- MAP VIEW ---------------- */
+  let mapMode = store.get("mapMode", "active");
+  let mapSeq = 0;
+  async function renderMap() {
+    const my = ++mapSeq;
+    document.title = "Team map · Pit Scout";
+    const sName = SEASONS.find((s) => s.y === season).name;
+    const broad = ["All", "UnitedStates", "International"].includes(region);
+    if (mapMode === "all" && broad) mapMode = "active";
+    app.innerHTML = `
+      <section class="panel">
+        <h2>Team map · ${esc(regionLabel(region))}${mapMode === "active" ? " · " + esc(sName) : ""}</h2>
+        <div class="map-tools">
+          <div class="seg" id="mode">
+            <button data-m="active" class="${mapMode === "active" ? "on" : ""}">Active this season</button>
+            <button data-m="all" class="${mapMode === "all" ? "on" : ""}" ${broad ? `disabled title="Pick a specific region to map every registered team" style="opacity:.45;cursor:not-allowed"` : ""}>All registered</button>
+            <button data-m="watch" class="${mapMode === "watch" ? "on" : ""}">My watchlist (${watch.length})</button>
+          </div>
+          <span class="map-status num" id="mstatus">Loading teams…</span>
+        </div>
+        <div class="progress"><i id="mprog" style="width:0%"></i></div>
+        <div class="map" id="bigmap"></div>
+        <div class="map-legend" id="mlegend"></div>
+        <p class="note-sm">Each dot is a city; bigger dots hold more teams. Click a dot for its teams, then a team number to open its profile. Change the region with the menu at the top.${broad && mapMode === "active" ? " Worldwide views show the top 1,000 team-event records by OPR." : ""}</p>
+      </section>
+      <section class="panel"><h2>Cities with the most teams</h2><div class="table-box"><table><thead><tr><th>City</th><th class="r">Teams</th><th class="r">Best OPR</th><th>Top team</th></tr></thead><tbody id="ctable"><tr><td colspan="4" class="empty-state">Loading…</td></tr></tbody></table></div></section>`;
+    $("#mode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.disabled) return; mapMode = b.dataset.m; store.set("mapMode", mapMode); renderMap(); };
+    const map = makeMap($("#bigmap"));
+    const status = (t) => { const el = $("#mstatus"); if (el && my === mapSeq) el.textContent = t; };
+
+    // 1. collect teams
+    let teams = [];
+    try {
+      if (mapMode === "watch") {
+        if (!watch.length) { status("Your watchlist is empty. Star teams with “☆ Watch” on their profiles."); $("#ctable").innerHTML = `<tr><td colspan="4" class="empty-state">No teams yet.</td></tr>`; return; }
+        const res = await Promise.all(watch.map((w) => gql(quickQuery, { n: w.number, s: season }).then((d) => d.teamByNumber).catch(() => null)));
+        teams = res.filter(Boolean).map((t) => ({ number: t.number, name: t.name, location: t.location, opr: t.quickStats?.tot.value ?? null }));
+      } else if (mapMode === "all") {
+        const d = await gql(regionTeamsQuery, { r: regionVar() });
+        teams = d.teamsSearch.slice(0, 3000).map((t) => ({ ...t, opr: null }));
+        // attach season OPR where we have it
+        try {
+          const { rows } = await loadBestRecords(season, regionVar(), 40);
+          const best = new Map(rows.map((x) => [x.teamNumber, x.stats?.opr?.totalPointsNp ?? null]));
+          teams.forEach((t) => (t.opr = best.get(t.number) ?? null));
+        } catch {}
+      } else {
+        const { rows } = await loadBestRecords(season, regionVar(), 20, (d, n) => status(`Loading rankings… ${d}/${n}`));
+        teams = rows.map((x) => ({ number: x.teamNumber, name: x.team?.name, location: x.team?.location, opr: x.stats?.opr?.totalPointsNp ?? null }));
+      }
+    } catch (e) { status("Couldn’t load teams: " + e.message); return; }
+    if (my !== mapSeq) return;
+    if (!teams.length) { status(`No ${mapMode === "active" ? "teams with scored matches" : "teams"} in ${regionLabel(region)} for ${sName}. Try “All registered” or an earlier season.`); $("#ctable").innerHTML = `<tr><td colspan="4" class="empty-state">No teams.</td></tr>`; return; }
+
+    // 2. tiers relative to best OPR loaded
+    const oprs = teams.map((t) => t.opr).filter((v) => v != null).sort((a, b) => b - a);
+    const q = (p) => oprs.length ? oprs[Math.min(oprs.length - 1, Math.floor(oprs.length * p))] : Infinity;
+    const cuts = [q(0.05), q(0.2), q(0.5)];
+    const TIERS = [["--accent", `Top 5% (OPR ≥ ${fmt(cuts[0], 0)})`], ["--good", `Top 20% (≥ ${fmt(cuts[1], 0)})`], ["--blue", `Top 50% (≥ ${fmt(cuts[2], 0)})`], ["--muted", oprs.length ? "Lower half" : "Team"]];
+    const tierIdx = (v) => (v == null ? 3 : v >= cuts[0] ? 0 : v >= cuts[1] ? 1 : v >= cuts[2] ? 2 : 3);
+    $("#mlegend").innerHTML = (oprs.length ? TIERS : [TIERS[3]]).map(([c, l]) => `<span><i style="background:var(${c})"></i>${esc(l)}</span>`).join("") + (oprs.length ? `<span>Dot color = best team in that city</span>` : "");
+
+    // 3. group by city and geocode
+    const cities = new Map();
+    teams.forEach((t) => { const k = geoKey(t.location || {}); if (!cities.has(k)) cities.set(k, { loc: t.location, teams: [] }); cities.get(k).teams.push(t); });
+    const list = [...cities.values()];
+    list.forEach((c) => c.teams.sort((a, b) => (b.opr ?? -1) - (a.opr ?? -1) || a.number - b.number));
+    const layer = map ? L.featureGroup().addTo(map) : null;
+    let placed = 0, unplaced = 0, fitted = false;
+    const colors = TIERS.map(([c]) => cssVar(c));
+    status(`Locating ${teams.length.toLocaleString()} teams across ${list.length.toLocaleString()} cities…`);
+    await pool(list, async (c) => {
+      const ll = await geocode(c.loc);
+      if (my !== mapSeq) return;
+      if (!ll) { unplaced += c.teams.length; return; }
+      placed += c.teams.length; c.ll = ll;
+      if (!layer) return;
+      const best = c.teams[0], col = colors[tierIdx(best.opr)];
+      const mk = L.circleMarker(ll, { radius: Math.min(26, 5 + Math.sqrt(c.teams.length) * 3), color: cssVar("--surface"), weight: 1.5, fillColor: col, fillOpacity: .85 });
+      mk.bindPopup(() => `<div class="pop"><h4>${esc(place(c.loc))}</h4><div class="note-sm" style="margin:0 0 6px">${c.teams.length} team${c.teams.length > 1 ? "s" : ""}</div><div class="list">${c.teams.map((t) => `<div class="row"><button class="teamlink" data-team="${t.number}">${t.number}</button><span>${esc(t.name)}</span><em>${t.opr != null ? fmt(t.opr) : ""}</em></div>`).join("")}</div></div>`, { maxWidth: 300 });
+      mk.bindTooltip(`${esc(c.loc?.city || "")} · ${c.teams.length} team${c.teams.length > 1 ? "s" : ""}`, { direction: "top", offset: [0, -6] });
+      mk.addTo(layer);
+    }, 6, (done, total) => {
+      if (my !== mapSeq || !$("#mprog")) return;
+      $("#mprog").style.width = (100 * done / total).toFixed(1) + "%";
+      status(`Placing cities… ${done}/${total}`);
+      if (layer && !fitted && done >= Math.min(total, 15) && layer.getLayers().length) { map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 9 }); fitted = true; }
+    }, () => my === mapSeq && location.hash === "#map");
+    if (my !== mapSeq || location.hash !== "#map") return;
+    if (layer && layer.getLayers().length) map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 9 });
+    status(`${placed.toLocaleString()} teams in ${list.filter((c) => c.ll).length.toLocaleString()} cities${unplaced ? ` · ${unplaced} couldn’t be placed` : ""}`);
+    setTimeout(() => { const p = $("#mprog"); if (p) p.parentElement.style.visibility = "hidden"; }, 600);
+    const top = [...list].sort((a, b) => b.teams.length - a.teams.length || (b.teams[0].opr ?? -1) - (a.teams[0].opr ?? -1)).slice(0, 15);
+    $("#ctable").innerHTML = top.map((c) => `<tr><td>${esc(place(c.loc))}</td><td class="r num">${c.teams.length}</td><td class="r num">${c.teams[0].opr != null ? fmt(c.teams[0].opr) : "—"}</td><td><button class="teamlink num" data-team="${c.teams[0].number}">${c.teams[0].number}</button> ${esc(c.teams[0].name)}</td></tr>`).join("");
+  }
+
+  /* ---------------- team travel map ---------------- */
+  async function drawTeamMap(t, events, my) {
+    const el = $("#tmap"); if (!el) return;
+    const map = makeMap(el, { scroll: false });
+    const st = (x) => { const s = $("#tmap-status"); if (s && my === teamSeq) s.textContent = x; };
+    const home = await geocode(t.location);
+    const evs = await Promise.all(events.filter((e) => e.event?.location && !e.event.remote).map(async (e) => ({ e, ll: await geocode(e.event.location) })));
+    if (my !== teamSeq || !map) return;
+    const group = L.featureGroup().addTo(map);
+    const placedEv = evs.filter((x) => x.ll);
+    // merge events at the same spot
+    const spots = new Map();
+    placedEv.forEach((x) => { const k = x.ll.join(","); if (!spots.has(k)) spots.set(k, { ll: x.ll, list: [] }); spots.get(k).list.push(x.e); });
+    const blue = cssVar("--blue"), acc = cssVar("--accent"), surf = cssVar("--surface");
+    for (const s of spots.values()) {
+      if (home) L.polyline([home, s.ll], { color: blue, weight: 2, opacity: .6, dashArray: "4 6" }).addTo(group);
+      L.circleMarker(s.ll, { radius: 7, color: surf, weight: 2, fillColor: blue, fillOpacity: 1 })
+        .bindPopup(`<div class="pop">${s.list.map((e) => `<h4>${esc(e.event.name)}</h4><div class="note-sm" style="margin:0 0 8px">${esc(dateFmt(e.event.start))} · ${esc(place(e.event.location))}${e.stats ? ` · Ranked #${e.stats.rank}` : ""}</div>`).join("")}</div>`)
+        .bindTooltip(esc(s.list[0].event.name) + (s.list.length > 1 ? ` +${s.list.length - 1}` : ""), { direction: "top", offset: [0, -6] }).addTo(group);
+    }
+    if (home) L.circleMarker(home, { radius: 10, color: surf, weight: 3, fillColor: acc, fillOpacity: 1 }).bindTooltip(`Home · ${esc(place(t.location))}`, { direction: "top", offset: [0, -8] }).addTo(group);
+    if (group.getLayers().length) {
+      if (group.getLayers().length === 1 && home) map.setView(home, 8); else map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 9 });
+    }
+    const far = home && placedEv.length ? Math.max(...placedEv.map((x) => haversine(home, x.ll))) : 0;
+    st(!home && !placedEv.length ? "Couldn’t place this team’s location" : placedEv.length ? `${placedEv.length} event${placedEv.length > 1 ? "s" : ""} · farthest ${Math.round(far).toLocaleString()} km from home` : "No in-person events this season");
+  }
+
+
+  /* ================= SCOUT: RANKINGS ================= */
+  const rankSort = store.get("rankSort", { k: "opr", d: -1 });
+  async function renderRankings() {
+    const my = navSeq, sName = seasonName(season);
+    document.title = "Rankings · Pit Scout";
+    app.innerHTML = `<section class="panel"><h2>Rankings · ${esc(regionLabel(region))} · ${esc(sName)} <span class="map-status num" id="rk-status">Loading…</span></h2>
+      <div class="map-tools"><input class="inp" id="rk-filter" type="search" placeholder="Filter by team number, name or city" aria-label="Filter teams">
+        <span class="note-sm" style="margin:0">Each team’s best event this season. Click a column to sort. Change region and season at the top.</span></div>
+      <div class="table-box" id="rk-box"><div class="skel" style="height:420px"></div></div></section>`;
+    let data;
+    try { data = await loadBestRecords(season, regionVar(), 40, (d, n) => { if (my === navSeq) $("#rk-status").textContent = `Loading ${d}/${n}…`; }); }
+    catch (e) { if (my === navSeq) $("#rk-box").innerHTML = `<div class="empty-state">Couldn’t load rankings: ${esc(e.message)}</div>`; return; }
+    if (my !== navSeq) return;
+    const rows = data.rows.map((x) => {
+      const st = x.stats || {}, n = (st.wins || 0) + (st.losses || 0) + (st.ties || 0);
+      return { n: x.teamNumber, name: x.team?.name || "", loc: place(x.team?.location), opr: st.opr?.totalPointsNp ?? null, auto: st.opr?.autoPoints ?? null, dc: st.opr?.dcPoints ?? null,
+        avg: st.avg?.totalPointsNp ?? null, max: st.max?.totalPointsNp ?? null, wl: n ? (st.wins + st.ties / 2) / n : null, rec: n ? `${st.wins}-${st.losses}-${st.ties}` : "", evRank: st.rank ?? null, ev: x.event?.name || x.eventCode };
+    });
+    sortRows(rows, { k: "opr", d: -1 }).forEach((r, i) => (r.pos = i + 1));
+    $("#rk-status").textContent = rows.length ? `${rows.length.toLocaleString()} teams${data.truncated ? " (top 2,000 results)" : ""}` : "";
+    if (!rows.length) { $("#rk-box").innerHTML = `<div class="empty-state">No scored events in ${esc(regionLabel(region))} for ${esc(sName)} yet. Pick an earlier season or another region.</div>`; return; }
+    const cols = [{ k: "pos", l: "#", d: 1, cls: "r" }, { k: "n", l: "Team", d: 1 }, { k: "opr", l: "OPR", cls: "r" }, { k: "auto", l: "Auto", cls: "r" }, { k: "dc", l: "TeleOp", cls: "r" },
+      { k: "avg", l: "Avg score", cls: "r" }, { k: "max", l: "High", cls: "r" }, { k: "wl", l: "Win %", cls: "r" }, { k: "evRank", l: "Event rank", d: 1, cls: "r", title: "Rank at their best event" }, { l: "" }];
+    const filt = () => { const f = $("#rk-filter").value.trim().toLowerCase(); return f ? rows.filter((r) => String(r.n).includes(f) || r.name.toLowerCase().includes(f) || r.loc.toLowerCase().includes(f)) : rows; };
+    const redraw = makeSortable($("#rk-box"), cols, rankSort, filt, (r) => `<tr>
+      <td class="r num muted">${r.pos}</td>
+      <td style="min-width:200px"><button class="teamlink num" data-team="${r.n}"><b>${r.n}</b></button> <span class="ev-name">${esc(r.name)}</span><div class="ev-sub">${esc(r.loc)}${tagsOf(r.n).length ? ` · <span class="tagline">${esc(tagsOf(r.n).join(", "))}</span>` : ""}</div></td>
+      <td class="r num"><b>${fmt(r.opr)}</b></td><td class="r num">${fmt(r.auto)}</td><td class="r num">${fmt(r.dc)}</td>
+      <td class="r num">${fmt(r.avg)}</td><td class="r num">${fmt(r.max, 0)}</td>
+      <td class="r num">${r.wl == null ? "—" : Math.round(r.wl * 100) + "%"}<div class="ev-sub">${esc(r.rec)}</div></td>
+      <td class="r num" title="${esc(r.ev)}">${r.evRank ? "#" + r.evRank : "—"}</td>
+      <td class="r">${starBtn(r.n, r.name, r.loc)}</td></tr>`);
+    $("#rk-box").addEventListener("click", () => store.set("rankSort", rankSort));
+    $("#rk-filter").addEventListener("input", redraw);
+  }
+
+  /* ================= SCOUT: EVENTS ================= */
+  const EV_TYPES = [["All", "All types"], ["Competition", "All competitions"], ["Qualifier", "Qualifiers"], ["LeagueMeet", "League meets"], ["LeagueTournament", "League tournaments"], ["SuperQualifier", "Super qualifiers"], ["Championship", "Championships"], ["Premier", "Premier events"], ["FIRSTChampionship", "FIRST Championship"], ["Scrimmage", "Scrimmages"], ["OffSeason", "Off-season"]];
+  const evState = Object.assign({ t: "Competition", st: "upcoming", q: "" }, store.get("evState", {}));
+  async function renderEvents() {
+    const my = navSeq;
+    document.title = "Events · Pit Scout";
+    app.innerHTML = `<section class="panel"><h2>Find a competition · ${esc(regionLabel(region))} · ${esc(seasonName(season))} <span class="map-status num" id="ev-status">Loading…</span></h2>
+      <div class="map-tools">
+        <input class="inp" id="ev-q" type="search" placeholder="Event name, city or code" value="${esc(evState.q)}" aria-label="Search events">
+        <select class="inp sel" id="ev-t" aria-label="Event type">${EV_TYPES.map(([v, l]) => `<option value="${v}" ${evState.t === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <div class="seg" id="ev-st">${[["upcoming", "Upcoming & live"], ["done", "Completed"], ["all", "All"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${evState.st === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      </div><div id="ev-list"><div class="skel" style="height:300px"></div></div>
+      <p class="note-sm">Open an event to see every registered team with their season stats, the match schedule with predictions, and awards.</p></section>`;
+    let events = [];
+    const draw = () => {
+      const f = evState.q.trim().toLowerCase();
+      let list = events.filter((e) => evState.st === "all" || (evState.st === "done" ? evStatus(e) === "done" : evStatus(e) !== "done"));
+      if (f) list = list.filter((e) => e.name.toLowerCase().includes(f) || e.code.toLowerCase().includes(f) || place(e.location).toLowerCase().includes(f));
+      list.sort((a, b) => (evState.st === "done" ? -1 : 1) * (a.start || "").localeCompare(b.start || ""));
+      $("#ev-status").textContent = `${list.length.toLocaleString()} event${list.length === 1 ? "" : "s"}`;
+      let lastMonth = "", html = "";
+      for (const e of list.slice(0, 400)) {
+        const mo = e.start ? new Date(e.start + "T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
+        if (mo !== lastMonth) { html += `<h3 class="month">${esc(mo)}</h3>`; lastMonth = mo; }
+        html += eventRowHtml(e, `href="#event-${esc(e.code)}"`);
+      }
+      $("#ev-list").innerHTML = html || `<div class="empty-state">No events match. Try “All” or another type, region or season.</div>`;
+    };
+    const load = async () => {
+      $("#ev-list").innerHTML = `<div class="skel" style="height:300px"></div>`;
+      try {
+        const d = await gql(eventsQuery, { s: season, r: regionVar(), t: evState.t });
+        if (my !== navSeq) return;
+        events = d.eventsSearch || []; draw();
+      } catch (e) { if (my === navSeq) $("#ev-list").innerHTML = `<div class="empty-state">Couldn’t load events: ${esc(e.message)}</div>`; }
+    };
+    $("#ev-q").addEventListener("input", (e) => { evState.q = e.target.value; store.set("evState", evState); draw(); });
+    $("#ev-t").addEventListener("change", (e) => { evState.t = e.target.value; store.set("evState", evState); load(); });
+    $("#ev-st").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; evState.st = b.dataset.v; store.set("evState", evState); [...$("#ev-st").children].forEach((x) => x.classList.toggle("on", x === b)); draw(); });
+    load();
+  }
+
+  /* ================= SCOUT: EVENT PAGE ================= */
+  function scheduleHtml(ev, me, onlyMine) {
+    const oprOf = new Map(ev.teams.map((p) => [p.teamNumber, p.team?.quickStats?.tot.value ?? null]));
+    let ms = [...ev.matches].sort((a, b) => (LEVEL_ORDER[a.tournamentLevel] ?? 1) - (LEVEL_ORDER[b.tournamentLevel] ?? 1) || a.series - b.series || a.matchNum - b.matchNum);
+    if (onlyMine && me) ms = ms.filter((m) => m.teams.some((t) => t.teamNumber === me));
+    if (!ms.length) return `<div class="empty-state">${ev.matches.length ? `Team ${esc(me)} has no matches at this event yet.` : "The match schedule hasn’t been published yet. It usually appears on the morning of the event."}</div>`;
+    let right = 0, called = 0;
+    const rows = ms.map((m) => {
+      const side = (a) => m.teams.filter((t) => t.alliance === a).sort((x, y) => String(x.station).localeCompare(String(y.station)));
+      const R = side("Red"), B = side("Blue");
+      const sum = (arr) => arr.reduce((a, t) => a + (oprOf.get(t.teamNumber) ?? 0), 0);
+      const known = m.teams.length > 0 && m.teams.every((t) => oprOf.get(t.teamNumber) != null);
+      const pr = sum(R), pb = sum(B), p = winProb(pr, pb);
+      const played = m.hasBeenPlayed && m.scores?.red;
+      let verdict = "";
+      if (played && known && pr !== pb && m.scores.red.totalPointsNp !== m.scores.blue.totalPointsNp) {
+        called++; const ok = (pr > pb) === (m.scores.red.totalPointsNp > m.scores.blue.totalPointsNp);
+        if (ok) right++; verdict = ok ? `<span class="ok">✓ predicted</span>` : `<span class="miss">upset</span>`;
+      }
+      const tl = (t) => `<span><button class="teamlink num ${t.teamNumber === me ? "me" : ""}" data-team="${t.teamNumber}">${t.teamNumber}</button><em>${oprOf.get(t.teamNumber) != null ? fmt(oprOf.get(t.teamNumber), 0) : "?"}</em></span>`;
+      const time = m.scheduledStartTime ? new Date(m.scheduledStartTime).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+      return `<div class="sched ${me && m.teams.some((t) => t.teamNumber === me) ? "mine" : ""}">
+        <div class="sd num"><b>${esc(m.description)}</b><small>${esc(time)}</small></div>
+        <div class="al red">${R.map(tl).join("")}</div>
+        <div class="vs"><div class="pbar" title="Predicted chance red wins"><i style="width:${known ? (p * 100).toFixed(0) : 50}%"></i></div><small class="num">${known ? `${Math.round(pr)} – ${Math.round(pb)} · red ${Math.round(p * 100)}%` : "Not enough data"}</small></div>
+        <div class="al blue">${B.map(tl).join("")}</div>
+        <div class="res num">${played ? `<b><span class="rd">${m.scores.red.totalPointsNp}</span>–<span class="bl">${m.scores.blue.totalPointsNp}</span></b>${verdict}` : `<span class="muted">Not played</span>`}</div></div>`;
+    }).join("");
+    return `<p class="note-sm" style="margin:0 0 10px">Predicted scores add up each alliance’s season OPR (the small number under each team).${called ? ` So far the predictions picked the winner in <b>${right} of ${called}</b> played matches (${Math.round(100 * right / called)}%).` : ""}</p>${rows}`;
+  }
+  const evTeamSort = {};
+  function eventTeamsTable(box, ev, rowsAll, filterEl) {
+    const anyRank = rowsAll.some((r) => r.rank);
+    if (!evTeamSort.k) Object.assign(evTeamSort, anyRank ? { k: "rank", d: 1 } : { k: "sOpr", d: -1 });
+    if (!anyRank && ["rank", "eOpr", "rp"].includes(evTeamSort.k)) Object.assign(evTeamSort, { k: "sOpr", d: -1 });
+    const cols = [{ k: "n", l: "Team", d: 1 }, ...(anyRank ? [{ k: "rank", l: "Rank", d: 1, cls: "r" }, { l: "W-L-T", cls: "r" }, { k: "rp", l: "RP", cls: "r" }, { k: "eOpr", l: "Event OPR", cls: "r" }] : []),
+      { k: "sOpr", l: "Season OPR", cls: "r", title: "Best event OPR this season" }, { k: "wRank", l: "World", d: 1, cls: "r" }, { k: "auto", l: "Auto", cls: "r" }, { k: "dc", l: "TeleOp", cls: "r" }, { k: "eg", l: "Endgame", cls: "r" }, { l: "" }];
+    const filt = () => { const f = filterEl.value.trim().toLowerCase(); return f ? rowsAll.filter((r) => String(r.n).includes(f) || r.name.toLowerCase().includes(f) || r.loc.toLowerCase().includes(f)) : rowsAll; };
+    const redraw = makeSortable(box, cols, evTeamSort, filt, (r) => `<tr>
+      <td style="min-width:190px"><button class="teamlink num" data-team="${r.n}"><b>${r.n}</b></button> <span class="ev-name">${esc(r.name)}</span><div class="ev-sub">${esc(r.loc)}${tagsOf(r.n).length ? ` · <span class="tagline">${esc(tagsOf(r.n).join(", "))}</span>` : ""}</div></td>
+      ${anyRank ? `<td class="r"><span class="rankpill ${r.rank && r.rank <= 4 ? "top" : ""}">${r.rank ? "#" + r.rank : "—"}</span></td><td class="r num">${r.rec || "—"}</td><td class="r num">${fmt(r.rp, 2)}</td><td class="r num">${fmt(r.eOpr)}</td>` : ""}
+      <td class="r num"><b>${fmt(r.sOpr)}</b></td><td class="r num muted">${r.wRank ? "#" + r.wRank.toLocaleString() : "—"}</td>
+      <td class="r num">${fmt(r.auto)}</td><td class="r num">${fmt(r.dc)}</td><td class="r num">${fmt(r.eg)}</td><td class="r">${starBtn(r.n, r.name, r.loc)}</td></tr>`);
+    filterEl.addEventListener("input", redraw);
+  }
+  async function renderEvent(code) {
+    const my = navSeq, s = season;
+    app.innerHTML = `<div class="skel" style="height:150px"></div><div class="skel" style="height:420px"></div>`;
+    let ev;
+    try { ev = await loadEvent(s, code); } catch (e) {
+      if (my !== navSeq) return;
+      app.innerHTML = `<section class="panel err"><h2>Couldn’t load event ${esc(code)}</h2><p>${esc(e.message)}</p><button class="btn" id="retry">Try again</button></section>`;
+      $("#retry").onclick = () => renderEvent(code); return;
+    }
+    if (my !== navSeq) return;
+    if (!ev) { app.innerHTML = `<section class="panel err"><h2>No event ${esc(code)} in ${esc(seasonName(s))}</h2><p>Check the season menu at the top, or <a href="#events">find the event in the list</a>.</p></section>`; return; }
+    document.title = `${ev.name} · Pit Scout`;
+    const rows = eventRows(ev);
+    const played = ev.matches.filter((m) => m.hasBeenPlayed).length;
+    const seeded = rows.filter((r) => r.rank).sort((a, b) => a.rank - b.rank)[0];
+    const strongest = sortRows(rows, { k: "sOpr", d: -1 })[0];
+    const avgOpr = rows.filter((r) => r.sOpr != null);
+    const link = (u, l) => (u && /^https:\/\//.test(u) ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>` : "");
+    app.innerHTML = `
+      <section class="panel hero">
+        <div class="plate num" style="font-size:clamp(28px,5vw,44px)">${esc(ev.code)}</div>
+        <div style="min-width:0"><h1>${esc(ev.name)}</h1>
+          <div class="meta"><span>${esc(dateFmt(ev.start))}${ev.end && ev.end !== ev.start ? " – " + esc(dateFmt(ev.end)) : ""}</span><span>${esc(typeLabel(ev.type))}</span><span>📍 ${esc([ev.location?.venue, place(ev.location)].filter(Boolean).join(", "))}</span>${statusChip(ev)}</div>
+        </div>
+        <div class="hero-actions">
+          <button class="btn good" data-pick="${esc(ev.code)}" data-season="${s}" data-pname="${esc(ev.name)}" id="to-pit">Use in pit mode</button>
+          <a class="btn" href="https://ftcscout.org/events/${s}/${esc(ev.code)}" target="_blank" rel="noopener">FTCScout ↗</a>
+          ${link(ev.liveStreamURL, "Livestream")}${link(ev.website, "Website")}
+        </div>
+      </section>
+      <section class="panel"><div class="keys">
+        <div class="key"><div class="lbl">Teams</div><div class="val">${rows.length}</div><div class="sub">registered</div></div>
+        <div class="key"><div class="lbl">Matches played</div><div class="val">${played}</div><div class="sub">of ${ev.matches.length || "—"} scheduled</div></div>
+        <div class="key"><div class="lbl">Top seed</div><div class="val">${seeded ? seeded.n : "—"}</div><div class="sub">${seeded ? esc(seeded.name) : "Not ranked yet"}</div></div>
+        <div class="key"><div class="lbl">Strongest by OPR</div><div class="val">${strongest?.sOpr != null ? strongest.n : "—"}</div><div class="sub">${strongest?.sOpr != null ? `${esc(strongest.name)} · ${fmt(strongest.sOpr)}` : "No season data yet"}</div></div>
+        <div class="key"><div class="lbl">Field average OPR</div><div class="val">${avgOpr.length ? fmt(avgOpr.reduce((a, r) => a + r.sOpr, 0) / avgOpr.length) : "—"}</div><div class="sub">${avgOpr.length} of ${rows.length} teams have played</div></div>
+      </div></section>
+      <section class="panel">
+        <h2><span class="filters" id="ev-tabs"><button class="on" data-tab="teams">Teams</button><button data-tab="matches">Matches</button><button data-tab="awards">Awards</button><button data-tab="map">Map</button></span></h2>
+        <div id="ev-body"></div>
+      </section>`;
+    $("#to-pit").addEventListener("click", () => setTimeout(() => (location.hash = "pit"), 0));
+    const body = $("#ev-body");
+    const show = (tab) => {
+      destroyMaps();
+      [...$("#ev-tabs").children].forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+      if (tab === "teams") {
+        body.innerHTML = `<div class="map-tools"><input class="inp" id="et-filter" type="search" placeholder="Filter teams" aria-label="Filter teams"></div><div class="table-box" id="et-box"></div>`;
+        eventTeamsTable($("#et-box"), ev, rows, $("#et-filter"));
+      } else if (tab === "matches") {
+        body.innerHTML = scheduleHtml(ev, store.get("myTeam", null), false);
+      } else if (tab === "awards") {
+        const nm = new Map(rows.map((r) => [r.n, r.name]));
+        body.innerHTML = ev.awards.length ? `<div class="awards">${ev.awards.filter((a) => a.teamNumber).sort((a, b) => a.type.localeCompare(b.type) || a.placement - b.placement).map((a) => `<div class="award"><div class="medal">${a.placement > 1 ? esc(ordinal(a.placement)) : "★"}</div><div><div class="a1">${esc(awardName(a.type))}${a.placement > 1 ? ` · ${esc(ordinal(a.placement))}` : ""}</div><div class="a2"><button class="teamlink num" data-team="${a.teamNumber}">${a.teamNumber}</button> ${esc(nm.get(a.teamNumber) || "")}</div></div></div>`).join("")}</div>` : `<div class="empty-state">No awards posted yet.</div>`;
+      } else {
+        body.innerHTML = `<div class="map mini" id="ev-map" style="height:440px"></div><div class="map-legend"><span><i style="background:var(--blue)"></i>Event venue</span><span><i style="background:var(--accent)"></i>Team home city (bigger = more teams)</span><span class="map-status" id="ev-map-status">Placing teams…</span></div>`;
+        drawEventMap(ev, rows, my);
+      }
+    };
+    $("#ev-tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) show(b.dataset.tab); };
+    show("teams");
+  }
+  async function drawEventMap(ev, rows, my) {
+    const map = makeMap($("#ev-map")); if (!map) return;
+    const group = L.featureGroup().addTo(map);
+    const cities = new Map();
+    rows.forEach((r) => { const k = geoKey(r.location || {}); if (!cities.has(k)) cities.set(k, { loc: r.location, teams: [] }); cities.get(k).teams.push(r); });
+    const acc = cssVar("--accent"), blue = cssVar("--blue"), surf = cssVar("--surface");
+    const venue = await geocode(ev.location);
+    let placed = 0;
+    await pool([...cities.values()], async (c) => {
+      const ll = await geocode(c.loc); if (!ll || my !== navSeq) return;
+      placed += c.teams.length;
+      if (venue) L.polyline([venue, ll], { color: acc, weight: 1, opacity: .35 }).addTo(group);
+      L.circleMarker(ll, { radius: Math.min(22, 5 + Math.sqrt(c.teams.length) * 3), color: surf, weight: 1.5, fillColor: acc, fillOpacity: .85 })
+        .bindPopup(`<div class="pop"><h4>${esc(place(c.loc))}</h4><div class="list">${c.teams.map((t) => `<div class="row"><button class="teamlink" data-team="${t.n}">${t.n}</button><span>${esc(t.name)}</span><em>${t.sOpr != null ? fmt(t.sOpr) : ""}</em></div>`).join("")}</div></div>`).addTo(group);
+    }, 5, null, () => my === navSeq && !!$("#ev-map"));
+    if (my !== navSeq || !$("#ev-map")) return;
+    if (venue) L.circleMarker(venue, { radius: 10, color: surf, weight: 3, fillColor: blue, fillOpacity: 1 }).bindTooltip(esc(ev.name), { direction: "top" }).addTo(group);
+    if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 10 });
+    $("#ev-map-status").textContent = `${placed} of ${rows.length} teams placed`;
+  }
+
+
+  /* ================= PIT MODE ================= */
+  const pitEv = () => store.get("pitEvent", null);
+  const myTeamNum = () => store.get("myTeam", null);
+  const pitKey = (n, s) => `pit:${s}:${n}`;
+  const pitData = (n, s) => store.get(pitKey(n, s), null);
+  const PIT_FIELDS = [
+    { k: "drive", l: "Drivetrain", t: "one", o: ["Mecanum", "Tank / West Coast", "Swerve", "X-drive", "Other"] },
+    { k: "auto", l: "Autonomous", t: "one", o: ["None", "Park / leave only", "Scores preload", "2–3 cycles", "4+ cycles"] },
+    { k: "autoStart", l: "Auto start position", t: "many", o: ["Near / left", "Far / right", "Either side", "Needs a specific spot"] },
+    { k: "intake", l: "Picks up game pieces from", t: "many", o: ["Floor", "Human player", "Field storage", "Preload only"] },
+    { k: "scoring", l: "Can score", t: "many", o: ["Low", "Middle", "High", "Specialty goal", "Bonus / pattern tasks"] },
+    { k: "endgame", l: "Endgame", t: "one", o: ["None", "Park", "Partial", "Full / top level", "Assists partner"] },
+    { k: "cycle", l: "Cycle time (seconds per score)", t: "num", min: 0, max: 60 },
+    { k: "capacity", l: "Game pieces held at once", t: "num", min: 0, max: 10 },
+    { k: "software", l: "Software", t: "many", o: ["Odometry / path following", "Vision", "Field-centric drive", "Auto-align / assist"] },
+    { k: "role", l: "Preferred role", t: "many", o: ["Scoring", "Defense", "Flexible"] },
+    { k: "driver", l: "Driver experience", t: "one", o: ["Rookie", "1 season", "2+ seasons"] },
+    { k: "reliability", l: "Reliability", t: "one", o: ["Solid", "Some issues", "Fragile"] },
+    { k: "rating", l: "Overall pit rating", t: "stars" },
+    { k: "photo", l: "Robot photo", t: "photo" },
+    { k: "contact", l: "Who we talked to", t: "text", ph: "Name / role" },
+    { k: "notes", l: "Notes", t: "area", ph: "Strengths, weaknesses, what they need from a partner, things to watch…" },
+  ];
+  const fmtField = (f, v) => (v == null || v === "" ? "" : Array.isArray(v) ? v.join("; ") : f.t === "stars" ? `${v}/5` : String(v));
+
+  function shrinkImage(file, max = 640) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+        res(c.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => rej(new Error("That file isn’t an image this browser can read."));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  async function renderPit(tab) {
+    const pe = pitEv();
+    if (!pe || tab === "pit-choose") return renderPitChoose();
+    const my = navSeq;
+    document.title = `Pit mode · ${pe.name}`;
+    app.innerHTML = `<div class="skel" style="height:120px"></div><div class="skel" style="height:400px"></div>`;
+    let ev;
+    try { ev = await loadEvent(pe.season, pe.code); } catch (e) {
+      if (my !== navSeq) return;
+      app.innerHTML = `<section class="panel err"><h2>Couldn’t load ${esc(pe.name)}</h2><p>${esc(e.message)}. Your scouting data is safe on this device.</p><button class="btn" id="retry">Try again</button> <a class="btn" href="#pit-data">Export my data</a></section>`;
+      $("#retry").onclick = () => renderPit(tab); return;
+    }
+    if (my !== navSeq) return;
+    if (!ev) { app.innerHTML = `<section class="panel err"><h2>Event ${esc(pe.code)} not found</h2><p><a href="#pit-choose">Choose another event</a>.</p></section>`; return; }
+    const rows = eventRows(ev);
+    const done = rows.filter((r) => pitData(r.n, pe.season)?.done).length;
+    const me = myTeamNum();
+    app.innerHTML = `
+      <section class="panel pithead">
+        <div style="min-width:0"><h1>${esc(ev.name)}</h1>
+          <div class="meta"><span>${esc(dateFmt(ev.start))}${ev.end && ev.end !== ev.start ? " – " + esc(dateFmt(ev.end)) : ""}</span><span>📍 ${esc([ev.location?.venue, place(ev.location)].filter(Boolean).join(", "))}</span>${statusChip(ev)}</div>
+          <div class="map-tools" style="margin:12px 0 0">
+            <label class="note-sm" for="my-team" style="margin:0;align-self:center">Your team</label>
+            <input class="inp" id="my-team" inputmode="numeric" placeholder="e.g. 19234" value="${esc(me ?? "")}" style="max-width:130px;flex:0 0 auto">
+            <button class="btn" id="refresh">↻ Refresh live data</button>
+            <a class="btn" href="#event-${esc(ev.code)}">Event page</a>
+          </div>
+        </div>
+        <div><div class="lbl note-sm" style="margin:0 0 6px;text-transform:uppercase;letter-spacing:.1em">Pit-scouted</div>
+          <div class="big num">${done} <span class="muted" style="font-size:18px">/ ${rows.length}</span></div>
+          <div class="bar" style="color:var(--muted)"><i style="width:${rows.length ? (100 * done / rows.length).toFixed(1) : 0}%;background:var(--good)"></i></div></div>
+      </section>
+      <div id="pit-body"></div>`;
+    $("#my-team").addEventListener("change", (e) => { const v = parseInt(e.target.value, 10); store.set("myTeam", v > 0 ? v : null); route(); });
+    $("#refresh").onclick = () => { dropEventCache(ev.code); route(); };
+    const body = $("#pit-body");
+    if (tab === "pit") pitTeamsTab(body, ev, rows, pe);
+    else if (tab === "pit-schedule") pitScheduleTab(body, ev, me);
+    else if (tab === "pit-picks") pitPicksTab(body, ev, rows, pe, me);
+    else if (tab === "pit-data") pitDataTab(body, ev, rows, pe);
+  }
+
+  async function renderPitChoose() {
+    const my = navSeq;
+    document.title = "Choose event · Pit mode";
+    const pe = pitEv();
+    app.innerHTML = `
+      <section class="home-hero"><h1>Pit <em>mode</em></h1>
+        <p>For use at a competition. Pick the event you’re at, then visit pits team by team. Scouting saves on this device as you tap. Load your event while you have signal and keep the page open: if the venue Wi-Fi drops, the form and pick list keep working.</p></section>
+      ${pe ? `<section class="panel"><h2>Current event</h2><div class="map-tools" style="margin:0"><a class="btn good big" href="#pit">Continue: ${esc(pe.name)}</a></div></section>` : ""}
+      <section class="panel"><h2>Find my team’s events</h2>
+        <form class="map-tools" id="pc-form"><input class="inp" id="pc-team" inputmode="numeric" placeholder="Your team number" value="${esc(myTeamNum() ?? "")}" style="max-width:220px"><button class="btn primary">Show events</button></form>
+        <div id="pc-mine"></div></section>
+      <section class="panel"><h2>Upcoming & live · ${esc(regionLabel(region))} · ${esc(seasonName(season))}</h2>
+        <div class="map-tools"><input class="inp" id="pc-q" type="search" placeholder="Search by event name, city or code"></div>
+        <div id="pc-list"><div class="skel" style="height:240px"></div></div>
+        <p class="note-sm">Change the region or season at the top to see other events.</p></section>`;
+    const pickAttrs = (e) => `href="#pit" data-pick="${esc(e.code)}" data-season="${season}" data-pname="${esc(e.name)}"`;
+    const showMine = async () => {
+      const n = parseInt($("#pc-team").value, 10);
+      if (!(n > 0)) return;
+      store.set("myTeam", n);
+      $("#pc-mine").innerHTML = `<div class="skel" style="height:80px"></div>`;
+      try {
+        const d = await gql(teamEventsQuery, { n, s: season });
+        if (my !== navSeq) return;
+        const evs = (d.teamByNumber?.events || []).map((x) => x.event).filter(Boolean).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+        $("#pc-mine").innerHTML = !d.teamByNumber ? `<div class="empty-state">No team ${n}.</div>` : evs.length ? evs.map((e) => eventRowHtml(e, pickAttrs(e))).join("") : `<div class="empty-state">Team ${n} isn’t registered for any ${esc(seasonName(season))} events yet.</div>`;
+      } catch (e) { $("#pc-mine").innerHTML = `<div class="empty-state">Couldn’t load: ${esc(e.message)}</div>`; }
+    };
+    $("#pc-form").addEventListener("submit", (e) => { e.preventDefault(); showMine(); });
+    if (myTeamNum()) showMine();
+    try {
+      const d = await gql(eventsQuery, { s: season, r: regionVar(), t: "All" });
+      if (my !== navSeq) return;
+      const evs = (d.eventsSearch || []).filter((e) => evStatus(e) !== "done" && !/Kickoff|Workshop|VolunteerSignup|DemoExhibition/.test(e.type)).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+      const draw = () => {
+        const f = $("#pc-q").value.trim().toLowerCase();
+        const list = f ? evs.filter((e) => e.name.toLowerCase().includes(f) || e.code.toLowerCase().includes(f) || place(e.location).toLowerCase().includes(f)) : evs;
+        $("#pc-list").innerHTML = list.slice(0, 80).map((e) => eventRowHtml(e, pickAttrs(e))).join("") || `<div class="empty-state">No upcoming events match.</div>`;
+      };
+      $("#pc-q").addEventListener("input", draw); draw();
+    } catch (e) { $("#pc-list").innerHTML = `<div class="empty-state">Couldn’t load events: ${esc(e.message)}</div>`; }
+  }
+
+  const pitView = Object.assign({ f: "all", sort: "n", q: "" }, store.get("pitView", {}));
+  function pitTeamsTab(body, ev, rows, pe) {
+    const me = myTeamNum();
+    body.innerHTML = `<section class="panel"><h2>Teams at this event <span class="chip">${rows.length}</span></h2>
+      <div class="map-tools">
+        <input class="inp" id="pt-q" type="search" placeholder="Find a team" value="${esc(pitView.q)}" aria-label="Find a team">
+        <div class="seg" id="pt-f">${[["all", "All"], ["todo", "To scout"], ["done", "Scouted"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${pitView.f === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <select class="inp sel" id="pt-sort" aria-label="Sort teams">${[["n", "Team number"], ["opr", "Season OPR"], ["rank", "Event rank"], ["rating", "Pit rating"]].map(([v, l]) => `<option value="${v}" ${pitView.sort === v ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select>
+      </div>
+      ${rows.length ? `<div class="pcards" id="pt-cards"></div>` : `<div class="empty-state">No teams are registered yet. Check back closer to the event.</div>`}</section>`;
+    if (!rows.length) return;
+    const draw = () => {
+      const f = pitView.q.trim().toLowerCase();
+      let list = rows.map((r) => ({ ...r, d: pitData(r.n, pe.season) }));
+      if (pitView.f !== "all") list = list.filter((r) => !!r.d?.done === (pitView.f === "done"));
+      if (f) list = list.filter((r) => String(r.n).includes(f) || r.name.toLowerCase().includes(f));
+      const key = { n: (r) => r.n, opr: (r) => -(r.sOpr ?? -1e9), rank: (r) => r.rank ?? 1e9, rating: (r) => -(r.d?.rating ?? 0) }[pitView.sort];
+      list.sort((a, b) => key(a) - key(b) || a.n - b.n);
+      $("#pt-cards").innerHTML = list.map((r) => `<button class="pcard ${r.d?.done ? "done" : ""} ${r.n === me ? "me" : ""}" data-team="${r.n}">
+        <span class="pc-top"><span class="tn">${r.n}</span>${r.n === me ? `<span class="chip up">You</span>` : r.d?.done ? `<span class="chip live">✓ Scouted</span>` : `<span class="chip">To scout</span>`}</span>
+        <span class="nm">${esc(r.name)}</span>
+        <span class="sub">${r.sOpr != null ? `OPR ${fmt(r.sOpr)} · #${r.wRank.toLocaleString()} world` : "No OPR yet this season"}</span>
+        ${r.rank ? `<span class="sub">Rank #${r.rank} here · ${esc(r.rec)}</span>` : ""}
+        ${r.d?.rating ? `<span class="stars-sm" aria-label="${r.d.rating} of 5">${"★".repeat(r.d.rating)}${"☆".repeat(5 - r.d.rating)}</span>` : ""}
+        ${tagsOf(r.n).length ? `<span class="sub tagline">${esc(tagsOf(r.n).join(" · "))}</span>` : ""}
+      </button>`).join("") || `<div class="empty-state">No teams match.</div>`;
+    };
+    const saveView = () => store.set("pitView", pitView);
+    $("#pt-q").addEventListener("input", (e) => { pitView.q = e.target.value; saveView(); draw(); });
+    $("#pt-sort").addEventListener("change", (e) => { pitView.sort = e.target.value; saveView(); draw(); });
+    $("#pt-f").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; pitView.f = b.dataset.v; saveView(); [...$("#pt-f").children].forEach((x) => x.classList.toggle("on", x === b)); draw(); });
+    draw();
+  }
+
+  function pitScheduleTab(body, ev, me) {
+    let only = !!me && store.get("pitOnlyMine", true);
+    body.innerHTML = `<section class="panel"><h2>Match schedule <span class="seg" id="ps-f"><button type="button" data-v="all">All matches</button><button type="button" data-v="mine" ${me ? "" : `disabled title="Enter your team number above" style="opacity:.45"`}>${me ? "Team " + esc(me) : "My team"}</button></span></h2><div id="ps-list"></div></section>`;
+    const draw = () => {
+      [...$("#ps-f").children].forEach((b) => b.classList.toggle("on", (b.dataset.v === "mine") === only));
+      $("#ps-list").innerHTML = scheduleHtml(ev, me, only);
+    };
+    $("#ps-f").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b || b.disabled) return; only = b.dataset.v === "mine"; store.set("pitOnlyMine", only); draw(); };
+    draw();
+  }
+
+  function pitPicksTab(body, ev, rows, pe, me) {
+    const key = `picks:${pe.season}:${pe.code}`;
+    const byN = new Map(rows.map((r) => [r.n, r]));
+    const metric = { opr: (r) => r.sOpr, auto: (r) => r.auto, eg: (r) => r.eg, dc: (r) => r.dc, rating: (r) => pitData(r.n, pe.season)?.rating ?? null, rank: (r) => (r.rank ? -r.rank : null) };
+    const ordered = (by) => sortRows(rows.map((r) => ({ n: r.n, v: metric[by](r) })), { k: "v", d: -1 }).map((x) => x.n);
+    let st = store.get(key, null);
+    if (!st || !Array.isArray(st.order)) st = { order: ordered("opr"), status: {}, by: "opr" };
+    st.order = st.order.filter((n) => byN.has(n)); rows.forEach((r) => { if (!st.order.includes(r.n)) st.order.push(r.n); });
+    const save = () => store.set(key, st);
+    let hidePicked = false;
+    body.innerHTML = `<section class="panel"><h2>Pick list <span class="note-sm" style="margin:0">Saved on this device</span></h2>
+      <div class="map-tools">
+        <span class="note-sm" style="margin:0;align-self:center">Start from:</span>
+        <div class="seg" id="pk-by">${[["opr", "Season OPR"], ["auto", "Auto"], ["dc", "TeleOp"], ["eg", "Endgame"], ["rating", "Pit rating"], ["rank", "Event rank"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${st.by === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <button class="btn" id="pk-hide">Hide picked teams</button>
+      </div>
+      <p class="note-sm" style="margin:0 0 10px">Reorder with ↑ ↓. During alliance selection, mark teams as picked so the next best choice is always on top. “Start from” re-sorts the whole list.</p>
+      <div id="pk-list"></div>
+      <div class="legend" style="margin-top:12px"><span><i style="background:var(--accent)"></i>Auto</span><span><i style="background:var(--blue)"></i>TeleOp</span><span><i style="background:var(--good)"></i>Endgame</span></div></section>`;
+    const maxOpr = Math.max(1, ...rows.map((r) => r.sOpr || 0));
+    const draw = () => {
+      let pos = 0;
+      $("#pk-list").innerHTML = st.order.map((n, i) => {
+        const r = byN.get(n), stt = st.status[n] || "", d = pitData(n, pe.season);
+        if (hidePicked && stt === "picked") return "";
+        if (stt !== "picked" && stt !== "dnp" && n !== me) pos++;
+        const w = (v) => (Math.max(0, v || 0) / maxOpr * 100).toFixed(1);
+        return `<div class="pick ${stt} ${n === me ? "me" : ""}">
+          <span class="pos">${stt === "picked" || stt === "dnp" || n === me ? "–" : pos}</span>
+          <button class="teamlink num" data-team="${n}" style="font-size:18px;font-weight:700">${n}</button>
+          <span style="min-width:0"><span class="nm" style="display:block">${esc(r.name)}${n === me ? " (you)" : ""}</span>
+            <span class="sub" style="display:block">OPR ${fmt(r.sOpr)}${r.rank ? ` · rank #${r.rank}` : ""}${d?.rating ? ` · ${"★".repeat(d.rating)}` : ""}${tagsOf(n).length ? ` · ${esc(tagsOf(n).join(", "))}` : ""}</span>
+            ${r.sOpr != null ? `<span class="split"><i style="width:${w(r.auto)}%;background:var(--accent)"></i><i style="width:${w(r.dc)}%;background:var(--blue)"></i><i style="width:${w(r.eg)}%;background:var(--good)"></i></span>` : ""}</span>
+          <span class="acts">
+            <button class="mini" data-mv="-1" data-n="${n}" aria-label="Move ${n} up" ${i === 0 ? "disabled" : ""}>↑</button>
+            <button class="mini" data-mv="1" data-n="${n}" aria-label="Move ${n} down" ${i === st.order.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="mini ${stt === "picked" ? "on" : ""}" data-st="picked" data-n="${n}">Picked</button>
+            <button class="mini red ${stt === "dnp" ? "on" : ""}" data-st="dnp" data-n="${n}" title="Do not pick">DNP</button>
+          </span></div>`;
+      }).join("");
+    };
+    $("#pk-list").addEventListener("click", (e) => {
+      const mv = e.target.closest("[data-mv]"), sb = e.target.closest("[data-st]");
+      if (mv) { const n = +mv.dataset.n, i = st.order.indexOf(n), j = i + +mv.dataset.mv; if (j < 0 || j >= st.order.length) return; [st.order[i], st.order[j]] = [st.order[j], st.order[i]]; save(); draw(); }
+      else if (sb) { const n = +sb.dataset.n; st.status[n] = st.status[n] === sb.dataset.st ? "" : sb.dataset.st; save(); draw(); }
+    });
+    $("#pk-by").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; st.by = b.dataset.v; st.order = ordered(st.by); save(); [...$("#pk-by").children].forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+    $("#pk-hide").onclick = (e) => { hidePicked = !hidePicked; e.target.classList.toggle("on", hidePicked); e.target.textContent = hidePicked ? "Show picked teams" : "Hide picked teams"; draw(); };
+    draw();
+  }
+
+  function pitDataTab(body, ev, rows, pe) {
+    const done = rows.filter((r) => pitData(r.n, pe.season));
+    body.innerHTML = `<section class="panel"><h2>Export</h2>
+        <p class="note-sm" style="margin-top:0">${done.length} of ${rows.length} teams at this event have pit data on this device.</p>
+        <div class="map-tools"><button class="btn primary" id="dx-csv">Download spreadsheet (.csv)</button><button class="btn" id="dx-json">Download backup (.json)</button><button class="btn" id="dx-copy">Copy backup as text</button></div>
+        <div id="dx-msg"></div>
+        <p class="note-sm">The spreadsheet covers this event’s teams with their season stats and your pit answers (photos excluded). The backup holds every team you’ve scouted on this device, including photos, notes, tags and pick lists.</p></section>
+      <section class="panel"><h2>Combine data from other scouts</h2>
+        <p class="note-sm" style="margin-top:0">Each scout downloads or copies their backup and sends it to one person, who imports them all here. For each team, the most recently edited version wins.</p>
+        <div class="map-tools"><input type="file" id="di-file" accept=".json,application/json" class="inp" style="padding-top:8px"></div>
+        <textarea id="di-text" placeholder="…or paste backup text here"></textarea>
+        <div class="map-tools" style="margin-top:10px"><button class="btn primary" id="di-go">Import</button></div>
+        <div id="di-msg"></div></section>`;
+    const backup = () => {
+      const out = { app: "pit-scout", version: 1, exported: new Date().toISOString(), data: {} };
+      for (const k of [...store.keys("pit:"), ...store.keys("note:"), ...store.keys("picks:")]) out.data[k] = store.get(k, null);
+      return JSON.stringify(out);
+    };
+    const csvCell = (v) => { const x = String(v ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+    $("#dx-csv").onclick = () => {
+      const fields = PIT_FIELDS.filter((f) => f.t !== "photo");
+      const head = ["Team", "Name", "Location", "Season OPR", "World rank", "Auto OPR", "TeleOp OPR", "Endgame OPR", "Event rank", "Record", "Scouted", ...fields.map((f) => f.l), "Tags", "Scout notes", "Last edited"];
+      const lines = [head.map(csvCell).join(",")].concat(sortRows(rows, { k: "n", d: 1 }).map((r) => {
+        const d = pitData(r.n, pe.season) || {}, note = store.get("note:" + r.n, {});
+        return [r.n, r.name, r.loc, fmt(r.sOpr), r.wRank ?? "", fmt(r.auto), fmt(r.dc), fmt(r.eg), r.rank ?? "", r.rec ?? "", d.done ? "yes" : "no", ...fields.map((f) => fmtField(f, d[f.k])), (note.tags || []).join("; "), note.text || "", d.updated ? new Date(d.updated).toLocaleString() : ""].map(csvCell).join(",");
+      }));
+      download(`pit-scout-${pe.code}.csv`, "﻿" + lines.join("\n"), "text/csv");
+      $("#dx-msg").innerHTML = `<div class="msg">Spreadsheet downloaded.</div>`;
+    };
+    $("#dx-json").onclick = () => { download(`pit-scout-backup-${pe.code}-${new Date().toISOString().slice(0, 10)}.json`, backup(), "application/json"); $("#dx-msg").innerHTML = `<div class="msg">Backup downloaded.</div>`; };
+    $("#dx-copy").onclick = () => {
+      const text = backup();
+      navigator.clipboard.writeText(text).then(() => { $("#dx-msg").innerHTML = `<div class="msg">Backup copied. Paste it into a message to your lead scout.</div>`; },
+        () => { $("#di-text").value = text; $("#di-text").select(); $("#dx-msg").innerHTML = `<div class="msg bad">Copying isn’t allowed here. The backup is selected in the box below; copy it from there.</div>`; });
+    };
+    $("#di-file").onchange = async (e) => { const f = e.target.files[0]; if (f) $("#di-text").value = await f.text(); };
+    $("#di-go").onclick = () => {
+      let obj;
+      try { obj = JSON.parse($("#di-text").value); } catch { $("#di-msg").innerHTML = `<div class="msg bad">That isn’t a Pit Scout backup. Paste the whole text or choose the .json file.</div>`; return; }
+      if (!obj || obj.app !== "pit-scout" || typeof obj.data !== "object") { $("#di-msg").innerHTML = `<div class="msg bad">That file isn’t a Pit Scout backup.</div>`; return; }
+      let added = 0, updated = 0, kept = 0, failed = 0;
+      for (const [k, v] of Object.entries(obj.data)) {
+        if (!/^(pit:\d+:\d+|note:\d+|picks:\d+:[A-Za-z0-9]+)$/.test(k) || !v || typeof v !== "object") continue;
+        const cur = store.get(k, null);
+        if (cur && (cur.updated || 0) >= (v.updated || 0)) { kept++; continue; }
+        if (store.set(k, v)) cur ? updated++ : added++; else failed++;
+      }
+      $("#di-msg").innerHTML = `<div class="msg ${failed ? "bad" : ""}">Imported: ${added} new, ${updated} updated, ${kept} already up to date.${failed ? ` ${failed} couldn’t be saved because this device’s storage is full.` : ""}</div>`;
+    };
+  }
+
+  async function renderPitTeam(n) {
+    const pe = pitEv();
+    if (!pe) { location.hash = "pit-choose"; return; }
+    const my = navSeq;
+    app.innerHTML = `<div class="skel" style="height:160px"></div><div class="skel" style="height:500px"></div>`;
+    let ev = null, t = null;
+    try { ev = await loadEvent(pe.season, pe.code); } catch {}
+    const p = ev?.teams.find((x) => x.teamNumber === n);
+    if (p) t = { number: n, name: p.team?.name, location: p.team?.location, rookieYear: p.team?.rookieYear, quickStats: p.team?.quickStats, stats: p.stats };
+    else { try { t = (await gql(quickQuery, { n, s: pe.season })).teamByNumber; } catch {} }
+    if (my !== navSeq) return;
+    if (!t) { app.innerHTML = `<section class="panel err"><h2>Couldn’t load team ${esc(n)}</h2><p>Check the number, or your connection. <a href="#pit">Back to teams</a></p></section>`; return; }
+    document.title = `${n} · Pit mode`;
+    const list = ev ? ev.teams.map((x) => x.teamNumber).sort((a, b) => a - b) : [];
+    const i = list.indexOf(n), prev = list[i - 1], next = list[i + 1];
+    const key = pitKey(n, pe.season);
+    const data = store.get(key, {});
+    const note = store.get("note:" + n, { text: "", tags: [] });
+    const qs = t.quickStats, es = t.stats;
+    const tile = (l, v, sub) => `<div class="key"><div class="lbl">${l}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
+    app.innerHTML = `
+      <section class="panel">
+        <div class="donebar" style="margin-bottom:14px">
+          <a class="btn" href="#pit">← All teams</a>
+          <span style="display:flex;gap:8px">${prev ? `<a class="btn" href="#pit-team-${prev}">‹ ${prev}</a>` : ""}${next ? `<a class="btn" href="#pit-team-${next}">${next} ›</a>` : ""}</span>
+        </div>
+        <div class="hero">
+          <div class="plate num">${n}</div>
+          <div style="min-width:0"><h1>${esc(t.name)}</h1><div class="meta"><span>📍 ${esc(place(t.location))}</span><span>Rookie year <b class="num">${esc(t.rookieYear ?? "—")}</b></span>${p ? "" : `<span class="chip">Not on this event’s list</span>`}</div></div>
+          <div class="hero-actions"><a class="btn" href="#team-${n}">Full profile</a>${starBtn(n, t.name, place(t.location)).replace('class="star', 'class="btn star')}</div>
+        </div>
+        <div class="keys" style="margin-top:16px">
+          ${tile("Season OPR", qs ? fmt(qs.tot.value) : "—", qs ? `#${qs.tot.rank.toLocaleString()} of ${qs.count.toLocaleString()}` : "No matches yet")}
+          ${tile("Auto", qs ? fmt(qs.auto.value) : "—", qs ? `#${qs.auto.rank.toLocaleString()} world` : "")}
+          ${tile("TeleOp", qs ? fmt(qs.dc.value) : "—", qs ? `#${qs.dc.rank.toLocaleString()} world` : "")}
+          ${tile("Endgame", qs ? fmt(qs.eg.value) : "—", qs ? `#${qs.eg.rank.toLocaleString()} world` : "")}
+          ${tile("Here", es ? "#" + es.rank : "—", es ? `${es.wins}-${es.losses}-${es.ties} · OPR ${fmt(es.opr?.totalPointsNp)}` : "Not ranked yet")}
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Pit scouting <span class="saved num" id="pit-saved">${data.updated ? "Last edited " + new Date(data.updated).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "Not started"}</span></h2>
+        <div class="pf" id="pf"></div>
+      </section>
+      <section class="panel">
+        <h2>Quick tags <span class="note-sm" style="margin:0">Shared with Scout mode</span></h2>
+        <div class="tags" id="tags"></div>
+      </section>
+      <section class="panel donebar">
+        <span class="note-sm" style="margin:0">${data.done ? "✓ Marked as scouted." : "Mark the team as scouted when you’re finished."}</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">${data.done ? `<button class="btn" id="undone">Mark not scouted</button>` : ""}<button class="btn good big" id="done">✓ Done${list.length ? " – next team" : ""}</button></span>
+      </section>`;
+
+    const pf = $("#pf");
+    const saveMsg = (txt, bad) => { const el = $("#pit-saved"); if (el) { el.textContent = txt; el.style.color = bad ? "var(--red)" : ""; } };
+    const save = () => {
+      data.updated = Date.now();
+      if (store.set(key, data)) saveMsg("Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }));
+      else saveMsg("Not saved: this device’s storage is full. Remove a photo or export and clear old data.", true);
+    };
+    let saveT; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 350); };
+    const fieldHtml = (f) => {
+      const v = data[f.k];
+      let ctl = "";
+      if (f.t === "one" || f.t === "many") ctl = `<div class="opts" data-k="${f.k}" data-t="${f.t}">${f.o.map((o) => `<button type="button" class="${(f.t === "one" ? v === o : (v || []).includes(o)) ? "on" : ""}" data-o="${esc(o)}" aria-pressed="${f.t === "one" ? v === o : (v || []).includes(o)}">${esc(o)}</button>`).join("")}</div>`;
+      else if (f.t === "num") ctl = `<div class="stepper" data-k="${f.k}"><button type="button" data-step="-1" aria-label="Less">−</button><input id="f-${f.k}" type="number" inputmode="numeric" min="${f.min}" max="${f.max}" value="${v ?? ""}" placeholder="—"><button type="button" data-step="1" aria-label="More">+</button></div>`;
+      else if (f.t === "stars") ctl = `<div class="stars" data-k="${f.k}">${[1, 2, 3, 4, 5].map((x) => `<button type="button" data-star-v="${x}" class="${(v || 0) >= x ? "on" : ""}" aria-label="${x} of 5">★</button>`).join("")}</div>`;
+      else if (f.t === "text") ctl = `<input class="inp" type="text" id="f-${f.k}" data-k="${f.k}" value="${esc(v ?? "")}" placeholder="${esc(f.ph || "")}">`;
+      else if (f.t === "area") ctl = `<textarea id="f-${f.k}" data-k="${f.k}" placeholder="${esc(f.ph || "")}">${esc(v ?? "")}</textarea>`;
+      else if (f.t === "photo") ctl = `<div class="photo" id="photo">${v ? `<img src="${esc(v)}" alt="Robot of team ${n}">` : ""}<div class="map-tools" style="margin:8px 0 0"><label class="btn" for="f-photo">${v ? "Replace photo" : "Take or choose photo"}</label><input type="file" id="f-photo" accept="image/*" capture="environment" hidden>${v ? `<button type="button" class="btn" id="photo-rm">Remove</button>` : ""}</div></div>`;
+      return `<div class="q"><span class="ql">${esc(f.l)}</span>${ctl}</div>`;
+    };
+    const drawForm = () => { pf.innerHTML = PIT_FIELDS.map(fieldHtml).join(""); bindPhoto(); };
+    pf.addEventListener("click", (e) => {
+      const ob = e.target.closest(".opts button");
+      if (ob) {
+        const box = ob.parentElement, k = box.dataset.k, o = ob.dataset.o;
+        if (box.dataset.t === "one") data[k] = data[k] === o ? null : o;
+        else { const arr = new Set(data[k] || []); arr.has(o) ? arr.delete(o) : arr.add(o); data[k] = [...arr]; }
+        [...box.children].forEach((b) => { const on = box.dataset.t === "one" ? data[k] === b.dataset.o : data[k].includes(b.dataset.o); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+        save(); return;
+      }
+      const sb = e.target.closest("[data-step]");
+      if (sb) { const k = sb.parentElement.dataset.k, f = PIT_FIELDS.find((x) => x.k === k), inp = $("#f-" + k); const v = Math.max(f.min, Math.min(f.max, (+inp.value || 0) + +sb.dataset.step)); inp.value = v; data[k] = v; save(); return; }
+      const st = e.target.closest("[data-star-v]");
+      if (st) { const v = +st.dataset.starV; data.rating = data.rating === v ? null : v; [...st.parentElement.children].forEach((b, i) => b.classList.toggle("on", (data.rating || 0) > i)); save(); }
+    });
+    pf.addEventListener("input", (e) => {
+      const el = e.target;
+      if (el.matches("input[type=number]")) { const k = el.id.slice(2); data[k] = el.value === "" ? null : +el.value; saveSoon(); }
+      else if (el.dataset.k) { data[el.dataset.k] = el.value; saveSoon(); }
+    });
+    function bindPhoto() {
+      $("#f-photo").onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        try { data.photo = await shrinkImage(f); save(); drawForm(); } catch (err) { saveMsg(err.message, true); }
+      };
+      const rm = $("#photo-rm"); if (rm) rm.onclick = () => { data.photo = null; save(); drawForm(); };
+    }
+    drawForm();
+
+    const TAGS = ["Strong auto", "Fast cycles", "Consistent", "Good endgame", "Defense", "Breaks down", "Alliance pick", "Avoid"];
+    const drawTags = () => { $("#tags").innerHTML = TAGS.map((g) => `<button type="button" class="${(note.tags || []).includes(g) ? "on" : ""}" data-tag="${esc(g)}" style="padding:10px 14px;font-size:14px">${esc(g)}</button>`).join(""); };
+    drawTags();
+    $("#tags").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tag]"); if (!b) return;
+      const g = b.dataset.tag; note.tags = (note.tags || []).includes(g) ? note.tags.filter((x) => x !== g) : [...(note.tags || []), g];
+      note.updated = Date.now(); store.set("note:" + n, note); drawTags();
+    });
+    $("#done").onclick = () => {
+      data.done = true; save();
+      if (!list.length) { location.hash = "pit"; return; }
+      const after = [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))].find((x) => !pitData(x, pe.season)?.done);
+      location.hash = after ? "pit-team-" + after : "pit";
+    };
+    const ud = $("#undone"); if (ud) ud.onclick = () => { data.done = false; save(); route(); };
+  }
+
+  /* ---------------- COMPARE ---------------- */
+  async function renderCompare() {
+    document.title = "Compare · Pit Scout";
+    const sName = SEASONS.find((s) => s.y === season).name;
+    if (!compare.length) {
+      app.innerHTML = `<section class="panel"><h2>Compare teams</h2><div class="empty-state">Your compare tray is empty. Open a team and press “+ Compare” to add up to four teams side by side.</div></section>`;
+      return;
+    }
+    app.innerHTML = `<section class="panel"><h2>Compare · ${esc(sName)}</h2><div class="skel" style="height:260px"></div></section>`;
+    const res = await Promise.all(compare.map((n) => gql(quickQuery, { n, s: season }).then((d) => d.teamByNumber).catch(() => null)));
+    if (location.hash !== "#compare") return;
+    const teams = res.map((t, i) => t || { number: compare[i], name: "Couldn’t load", quickStats: null, awards: [], events: [] });
+    const rows = [
+      ["Total OPR", (t) => t.quickStats?.tot.value, 1],
+      ["World rank", (t) => t.quickStats?.tot.rank, 0, true],
+      ["Auto OPR", (t) => t.quickStats?.auto.value, 1],
+      ["TeleOp OPR", (t) => t.quickStats?.dc.value, 1],
+      ["Endgame OPR", (t) => t.quickStats?.eg.value, 1],
+      ["Events", (t) => t.events?.length, 0],
+      ["Awards", (t) => t.awards?.length, 0],
+      ["Rookie year", (t) => t.rookieYear, 0, true, true],
+    ];
+    const body = rows.map(([lbl, f, d, lowBest, noBest]) => {
+      const vals = teams.map(f); const valid = vals.filter((v) => v != null);
+      const best = noBest || valid.length < 2 ? null : (lowBest ? Math.min(...valid) : Math.max(...valid));
+      return `<tr><td>${lbl}</td>${vals.map((v) => `<td class="r num ${v != null && v === best ? "best" : ""}">${v == null ? "—" : lbl === "World rank" ? "#" + v.toLocaleString() : fmt(v, d)}</td>`).join("")}</tr>`;
+    }).join("");
+    const tagsRow = `<tr><td>Your tags</td>${teams.map((t) => `<td class="r" style="font-size:12px">${esc((store.get("note:" + t.number, {}).tags || []).join(", ") || "—")}</td>`).join("")}</tr>`;
+    // OPR breakdown bars
+    const maxTot = Math.max(1, ...teams.map((t) => t.quickStats?.tot.value || 0));
+    const bars = teams.map((t) => {
+      const s = t.quickStats; if (!s) return `<div><b class="num">${t.number}</b> <span class="note-sm">no data</span></div>`;
+      const w = (v) => (Math.max(0, v) / maxTot * 100).toFixed(1);
+      return `<div style="display:grid;grid-template-columns:64px 1fr 56px;gap:10px;align-items:center">
+        <button class="teamlink num" data-team="${t.number}" style="font-weight:700">${t.number}</button>
+        <div style="display:flex;height:18px;border-radius:4px;overflow:hidden;background:var(--surface-2)">
+          <i title="Auto ${fmt(s.auto.value)}" style="width:${w(s.auto.value)}%;background:var(--accent)"></i>
+          <i title="TeleOp ${fmt(s.dc.value)}" style="width:${w(s.dc.value)}%;background:var(--blue)"></i>
+          <i title="Endgame ${fmt(s.eg.value)}" style="width:${w(s.eg.value)}%;background:var(--good)"></i></div>
+        <span class="num r" style="text-align:right">${fmt(s.tot.value)}</span></div>`;
+    }).join("");
+    app.innerHTML = `
+      <section class="panel">
+        <h2>Compare · ${esc(sName)} <button class="btn" id="clear-cmp">Clear tray</button></h2>
+        <div class="table-box"><table class="cmp">
+          <thead><tr><th></th>${teams.map((t) => `<th class="r"><span style="display:inline-flex;gap:4px;align-items:center"><button class="teamlink" data-team="${t.number}">${t.number}</button><button class="x" data-rm="${t.number}" aria-label="Remove ${t.number}">×</button></span><small>${esc(t.name)}</small></th>`).join("")}</tr></thead>
+          <tbody>${body}${tagsRow}</tbody></table></div>
+      </section>
+      <section class="panel">
+        <h2>Where the points come from</h2>
+        <div class="cmp-head">${bars}</div>
+        <div class="legend"><span><i style="background:var(--accent)"></i>Auto</span><span><i style="background:var(--blue)"></i>TeleOp</span><span><i style="background:var(--good)"></i>Endgame</span></div>
+        <p class="note-sm">Add a team from its profile with “+ Compare”. The tray holds four teams.</p>
+      </section>`;
+    $("#clear-cmp").onclick = () => { compare = []; store.set("compare", compare); renderCompare(); };
+    app.querySelectorAll("[data-rm]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); compare = compare.filter((n) => n !== +b.dataset.rm); store.set("compare", compare); renderCompare(); });
+  }
+
+  route();
+})();
+</script>
+</body>
+</html>
