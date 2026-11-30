@@ -371,6 +371,14 @@ table.sortable th button:focus-visible { outline: 2px solid var(--accent); }
 .stars-sm { color: var(--accent); letter-spacing: 1px; font-size: 13px; }
 .pf { display: grid; gap: 22px; }
 .pf .q { display: grid; gap: 8px; }
+.pf-sec { border-top: 2px solid var(--line); padding-top: 14px; margin-top: 4px; }
+.pf-sec h3 { margin: 0; font: 700 18px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+body.pit-mode .pf-sec h3 { color: var(--good); }
+.pf-sec p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.cheat { border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); padding: 10px 12px; }
+.cheat summary { cursor: pointer; font-weight: 600; }
+.cheat table { margin-top: 8px; font-size: 13px; } .cheat td { padding: 5px 6px; }
+.cheat p { margin: 8px 0 0; }
 .pf .ql { font: 700 13px/1 var(--f-display); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .opts button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600; cursor: pointer; }
@@ -463,7 +471,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
   "use strict";
   const API = "https://api.ftcscout.org/graphql";
   const SEASONS = [
-    { y: 2026, name: "2026–27" },
+    { y: 2026, name: "2026–27 BIOBUZZ" },
     { y: 2025, name: "2025–26 DECODE" },
     { y: 2024, name: "2024–25 INTO THE DEEP" },
     { y: 2023, name: "2023–24 CENTERSTAGE" },
@@ -1642,6 +1650,40 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     { k: "contact", l: "Who we talked to", t: "text", ph: "Name / role" },
     { k: "notes", l: "Notes", t: "area", ph: "Strengths, weaknesses, what they need from a partner, things to watch…" },
   ];
+  // BIOBUZZ (2026–27) questions, checked against Competition Manual TU11: Table 10-2 point values,
+  // Table 10-3 RP thresholds, G407 (max 4 pieces), G408 (no opponent NECTAR), G410/G418 (FLOWERS).
+  const BIOBUZZ_FIELDS = [
+    { k: "drive", l: "Drivetrain", t: "one", o: ["Mecanum", "Tank / West Coast", "Swerve", "X-drive", "Other"] },
+    { sec: "Launching into the HIVE", note: "Launching into the upward-facing CELL is the only way to TIP. Each TIP = 20 pts and unlocks one more NECTAR." },
+    { k: "launcher", l: "Launcher", t: "one", o: ["Flywheel shooter", "Catapult / flinger", "Arm / dumper", "Other", "No launcher"] },
+    { k: "launchFrom", l: "Can launch from", t: "many", o: ["Right next to the HIVE", "Mid-field", "Anywhere on our half", "While driving"] },
+    { k: "aim", l: "Aiming", t: "one", o: ["AprilTag auto-aim", "Fixed shot from a set spot", "Driver aims by eye"] },
+    { k: "tips", l: "HIVE TIPS per match (their average)", t: "num", min: 0, max: 20 },
+    { k: "cycle", l: "Seconds per launch cycle (collect + launch)", t: "num", min: 0, max: 60 },
+    { sec: "Collecting POLLEN and NECTAR" },
+    { k: "intake", l: "Picks up", t: "many", o: ["POLLEN off the floor", "POLLEN from FLOWER bottoms", "NECTAR from LOADING ZONE", "NECTAR off the floor"] },
+    { k: "capacity", l: "Pieces held at once (rule max is 4)", t: "num", min: 0, max: 4 },
+    { k: "sort", l: "Handling opponent NECTAR (illegal to control)", t: "one", o: ["Sorts / rejects by color", "Drivers avoid it", "Sometimes picks it up"] },
+    { sec: "Autonomous (30 s)", note: "LEAVE 3 · PARK 5 · TIP 20" },
+    { k: "auto", l: "Auto routine", t: "one", o: ["None", "LEAVE only", "LEAVE + PARK", "Launches 4 preloads", "Preloads + collects more"] },
+    { k: "autoTips", l: "TIPS in auto", t: "num", min: 0, max: 6 },
+    { k: "autoStart", l: "Auto start position", t: "many", o: ["Near the HIVE", "Audience side", "Either side", "Needs a specific spot"] },
+    { sec: "End of match (last 60 s)", note: "FLOWER: 2 per piece if your NECTAR is top-most, +5 bottom NECTAR bonus · CELL leftovers 2 · GARDEN 1 · PARK 5" },
+    { k: "flower", l: "FLOWER play", t: "many", o: ["Tops FLOWERS with our NECTAR", "Goes for bottom NECTAR bonus", "Fills FLOWERS with POLLEN", "Doesn’t play FLOWERS"] },
+    { k: "garden", l: "GARDEN", t: "one", o: ["Pushes or drops pieces into our GARDEN", "Ignores GARDEN"] },
+    { k: "park", l: "Parks in LOADING ZONE at the end", t: "one", o: ["Every match", "Usually", "Rarely"] },
+    { sec: "Ranking points and strategy", note: "SWARM: LEAVE + PARK ≥ 16 pts · POLLINATOR 1: 4+ TIPS · POLLINATOR 2: 7+ TIPS" },
+    { k: "rp", l: "Can help us earn", t: "many", o: ["SWARM RP", "POLLINATOR 1 RP", "POLLINATOR 2 RP"] },
+    { k: "role", l: "Preferred role", t: "many", o: ["HIVE tipper", "FLOWER specialist", "Feeder / GARDEN", "Defense", "Flexible"] },
+    { k: "hp", l: "Human player loading NECTAR", t: "one", o: ["Practiced", "Still learning"] },
+    { k: "driver", l: "Driver experience", t: "one", o: ["Rookie", "1 season", "2+ seasons"] },
+    { k: "reliability", l: "Reliability", t: "one", o: ["Solid", "Some issues", "Fragile"] },
+    { k: "rating", l: "Overall pit rating", t: "stars" },
+    { k: "photo", l: "Robot photo", t: "photo" },
+    { k: "contact", l: "Who we talked to", t: "text", ph: "Name / role" },
+    { k: "notes", l: "Notes", t: "area", ph: "Launcher accuracy, jams, how they handle the 4-piece limit, what they need from a partner…" },
+  ];
+  const pitFields = (season) => (season === 2026 ? BIOBUZZ_FIELDS : PIT_FIELDS);
   const fmtField = (f, v) => (v == null || v === "" ? "" : Array.isArray(v) ? v.join("; ") : f.t === "stars" ? `${v}/5` : String(v));
 
   function shrinkImage(file, max = 640) {
@@ -1859,11 +1901,12 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     };
     const csvCell = (v) => { const x = String(v ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
     $("#dx-csv").onclick = () => {
-      const fields = PIT_FIELDS.filter((f) => f.t !== "photo");
+      const fields = pitFields(pe.season).filter((f) => f.k && f.t !== "photo");
       const head = ["Team", "Name", "Location", "Season OPR", "World rank", "Auto OPR", "TeleOp OPR", "Endgame OPR", "Event rank", "Record", "Scouted", ...fields.map((f) => f.l), "Tags", "Scout notes", "Last edited"];
       const lines = [head.map(csvCell).join(",")].concat(sortRows(rows, { k: "n", d: 1 }).map((r) => {
         const d = pitData(r.n, pe.season) || {}, note = store.get("note:" + r.n, {});
-        return [r.n, r.name, r.loc, fmt(r.sOpr), r.wRank ?? "", fmt(r.auto), fmt(r.dc), fmt(r.eg), r.rank ?? "", r.rec ?? "", d.done ? "yes" : "no", ...fields.map((f) => fmtField(f, d[f.k])), (note.tags || []).join("; "), note.text || "", d.updated ? new Date(d.updated).toLocaleString() : ""].map(csvCell).join(",");
+        const num = (v) => (v == null ? "" : fmt(v));
+        return [r.n, r.name, r.loc, num(r.sOpr), r.wRank ?? "", num(r.auto), num(r.dc), num(r.eg), r.rank ?? "", r.rec ?? "", d.done ? "yes" : "no", ...fields.map((f) => fmtField(f, d[f.k])), (note.tags || []).join("; "), note.text || "", d.updated ? new Date(d.updated).toLocaleString() : ""].map(csvCell).join(",");
       }));
       download(`pit-scout-${pe.code}.csv`, "﻿" + lines.join("\n"), "text/csv");
       $("#dx-msg").innerHTML = `<div class="msg">Spreadsheet downloaded.</div>`;
@@ -1961,7 +2004,22 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
       else if (f.t === "photo") ctl = `<div class="photo" id="photo">${v ? `<img src="${esc(v)}" alt="Robot of team ${n}">` : ""}<div class="map-tools" style="margin:8px 0 0"><label class="btn" for="f-photo">${v ? "Replace photo" : "Take or choose photo"}</label><input type="file" id="f-photo" accept="image/*" capture="environment" hidden>${v ? `<button type="button" class="btn" id="photo-rm">Remove</button>` : ""}</div></div>`;
       return `<div class="q"><span class="ql">${esc(f.l)}</span>${ctl}</div>`;
     };
-    const drawForm = () => { pf.innerHTML = PIT_FIELDS.map(fieldHtml).join(""); bindPhoto(); };
+    const FIELDS = pitFields(pe.season);
+    const drawForm = () => {
+      pf.innerHTML = (pe.season === 2026 ? `<details class="cheat"><summary>BIOBUZZ scoring cheat sheet</summary>
+          <table><tbody>
+            <tr><td>LEAVE</td><td class="r num">3</td><td class="muted">auto</td></tr>
+            <tr><td>PARK in LOADING ZONE</td><td class="r num">5</td><td class="muted">auto and end of match</td></tr>
+            <tr><td>HIVE TIP</td><td class="r num">20</td><td class="muted">auto or teleop, unlocks 1 NECTAR</td></tr>
+            <tr><td>Piece left in upward CELL</td><td class="r num">2</td><td class="muted">end of match</td></tr>
+            <tr><td>Piece in owned FLOWER</td><td class="r num">2</td><td class="muted">owner = top-most NECTAR</td></tr>
+            <tr><td>Bottom NECTAR bonus</td><td class="r num">5</td><td class="muted">per FLOWER</td></tr>
+            <tr><td>Piece in GARDEN</td><td class="r num">1</td><td class="muted">any color, counts for GARDEN owner</td></tr>
+          </tbody></table>
+          <p class="note-sm">RPs: win 3, tie 1, SWARM (LEAVE + PARK ≥ 16) 1, POLLINATOR 1 (4+ TIPS) 1, POLLINATOR 2 (7+ TIPS) 1. FLOWERS open with 1:00 left. Max 4 pieces held. From Competition Manual TU11.</p></details>` : "")
+        + FIELDS.map((f) => (f.sec ? `<div class="pf-sec"><h3>${esc(f.sec)}</h3>${f.note ? `<p>${esc(f.note)}</p>` : ""}</div>` : fieldHtml(f))).join("");
+      bindPhoto();
+    };
     pf.addEventListener("click", (e) => {
       const ob = e.target.closest(".opts button");
       if (ob) {
@@ -1972,7 +2030,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
         save(); return;
       }
       const sb = e.target.closest("[data-step]");
-      if (sb) { const k = sb.parentElement.dataset.k, f = PIT_FIELDS.find((x) => x.k === k), inp = $("#f-" + k); const v = Math.max(f.min, Math.min(f.max, (+inp.value || 0) + +sb.dataset.step)); inp.value = v; data[k] = v; save(); return; }
+      if (sb) { const k = sb.parentElement.dataset.k, f = FIELDS.find((x) => x.k === k), inp = $("#f-" + k); const v = Math.max(f.min, Math.min(f.max, (+inp.value || 0) + +sb.dataset.step)); inp.value = v; data[k] = v; save(); return; }
       const st = e.target.closest("[data-star-v]");
       if (st) { const v = +st.dataset.starV; data.rating = data.rating === v ? null : v; [...st.parentElement.children].forEach((b, i) => b.classList.toggle("on", (data.rating || 0) > i)); save(); }
     });
