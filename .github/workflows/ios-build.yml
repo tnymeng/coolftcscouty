@@ -16,6 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -28,24 +29,68 @@ jobs:
           xcodebuild -project ios/PitScout.xcodeproj -target PitScout -sdk iphonesimulator -configuration Debug \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
 
+      - name: Run the app in the iPhone Simulator and take screenshots
+        id: smoke
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -x
+          mkdir -p shots
+          APP=$(find ios -path "*Debug-iphonesimulator*" -name "PitScout.app" -maxdepth 4 | head -1)
+          echo "app: $APP" >> smoke.txt
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in sorted(d.items(),reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name']))")
+          echo "device: $(xcrun simctl list devices | grep $UDID)" >> smoke.txt
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$UDID" "$APP"
+          BID=com.tnymeng.pitscout
+          run() {
+            name=$1; wait=$2; shift 2
+            xcrun simctl launch --terminate-running-process "$UDID" $BID "$@" >/dev/null
+            sleep "$wait"
+            if xcrun simctl spawn "$UDID" launchctl list | grep -q "$BID"; then state=running; else state=CRASHED; fi
+            echo "$name: $state" >> smoke.txt
+            xcrun simctl io "$UDID" screenshot "shots/$name.png" >/dev/null 2>&1 || true
+          }
+          run 01-home 14
+          run 02-rankings 16 -startTab rankings
+          run 03-events 12 -startTab events
+          run 04-map 45 -startTab map
+          run 05-team 16 -startRoute team:30030
+          run 06-event 14 -startRoute event:2026:USTXCECAM1
+          run 07-match 14 -startRoute match:2026:USTXCECAM1:3
+          run 08-pit 14 -startTab pit -pitEvent USTXCECAM1 -pitSeason 2026 -myTeam 21438
+          run 09-pit-team 14 -startRoute pitTeam:30030 -pitEvent USTXCECAM1 -pitSeason 2026
+          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "PitScout" AND messageType == fault' 2>/dev/null | tail -40 > faults.txt || true
+          ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i pitscout >> smoke.txt || echo "no crash reports" >> smoke.txt
+
       - name: Publish result to the ci-results branch
         if: always()
         run: |
           {
             echo "commit: $GITHUB_SHA"
-            echo "outcome: ${{ steps.build.outcome }}"
+            echo "build: ${{ steps.build.outcome }}"
+            echo "swift files compiled: $(grep -c 'SwiftCompile normal' build.log || true)"
             echo
             grep -E "(error|warning): " build.log | grep -v "^ld: warning" | sed "s#$GITHUB_WORKSPACE/##" | sort -u | head -300 || true
             echo
             grep -E "BUILD (SUCCEEDED|FAILED)" build.log || true
+            echo
+            echo "simulator: ${{ steps.smoke.outcome }}"
+            cat smoke.txt 2>/dev/null || true
+            echo
+            echo "faults:"
+            cat faults.txt 2>/dev/null || true
           } >> build-summary.txt
+          mkdir -p /tmp/out && cp build-summary.txt /tmp/out/ && cp -r shots /tmp/out/ 2>/dev/null || true
           git config user.name "ios-build-bot"
           git config user.email "ios-build-bot@users.noreply.github.com"
-          mkdir -p /tmp/out && cp build-summary.txt /tmp/out/
           git checkout --orphan ci-results
           git rm -rf . > /dev/null
-          cp /tmp/out/build-summary.txt .
-          git add build-summary.txt
+          rm -rf ios .github build.log smoke.txt faults.txt shots build-summary.txt
+          cp -r /tmp/out/* .
+          git add -A
           git commit -m "iOS build result for $GITHUB_SHA"
           git push -f origin ci-results
 
