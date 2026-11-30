@@ -244,7 +244,7 @@ struct PitSchedule: View {
         }
         let next = ms.first { !$0.played }
         VStack(spacing: 10) {
-            if me != nil { Picker("Matches", selection: $onlyMine) { Text("All matches").tag(false); Text("Team \(me ?? 0)").tag(true) }.pickerStyle(.segmented) }
+            if me != nil { Picker("Matches", selection: $onlyMine) { Text("All matches").tag(false); Text(verbatim: "Team \(me ?? 0)").tag(true) }.pickerStyle(.segmented) }
             TextField("Or any team’s matches (team number)", text: $teamText).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
             if ms.isEmpty {
                 Card { Text(ev.matches.isEmpty ? "The match schedule hasn’t been published yet. It usually appears the morning of the event." : "No matches for that team.").foregroundStyle(.secondary) }

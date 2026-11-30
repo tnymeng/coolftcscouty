@@ -136,7 +136,16 @@ struct MapScreen: View {
         if Task.isCancelled { return }
         progress = 1
         status = "\(placed) teams in \(pins.count) cities\(unplaced > 0 ? " · \(unplaced) couldn’t be placed" : "")"
-        position = .automatic
+        position = fitRegion(pins.map(\.coord)).map { MapCameraPosition.region($0) } ?? .automatic
+    }
+
+    /// Camera region that shows every pin (handles the whole world).
+    func fitRegion(_ cs: [Coord]) -> MKCoordinateRegion? {
+        guard let minLat = cs.map(\.lat).min(), let maxLat = cs.map(\.lat).max(),
+              let minLon = cs.map(\.lon).min(), let maxLon = cs.map(\.lon).max() else { return nil }
+        let span = MKCoordinateSpan(latitudeDelta: Swift.min(170, Swift.max(0.4, (maxLat - minLat) * 1.3)),
+                                    longitudeDelta: Swift.min(360, Swift.max(0.4, (maxLon - minLon) * 1.3)))
+        return MKCoordinateRegion(center: .init(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2), span: span)
     }
 }
 

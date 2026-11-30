@@ -33,7 +33,7 @@ struct PitTeamView: View {
                                     }.buttonStyle(.plain)
                                 }
                             }.padding(.top, 8)
-                        } label: { Text("Team \(number)’s matches here (\(ms.count))").font(.headline) }
+                        } label: { Text(verbatim: "Team \(number)’s matches here (\(ms.count))").font(.headline) }
                         .padding(16).background(Color.card, in: RoundedRectangle(cornerRadius: 16))
                     }
                 }
@@ -44,7 +44,7 @@ struct PitTeamView: View {
             .padding(16)
         }
         .background(Color.screen)
-        .navigationTitle("Team \(number)")
+        .navigationTitle(Text(verbatim: "Team \(number)"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

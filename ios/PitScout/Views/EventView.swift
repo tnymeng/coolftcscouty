@@ -59,13 +59,13 @@ struct EventView: View {
         let seeded = ev.teams.filter { $0.stats != nil }.min { ($0.stats?.rank ?? 999) < ($1.stats?.rank ?? 999) }
         let withOpr = ev.teams.compactMap { $0.team?.quickStats?.tot.value }
         let strongest = ev.teams.max { ($0.team?.quickStats?.tot.value ?? -1) < ($1.team?.quickStats?.tot.value ?? -1) }
-        return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+        return Card { LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             StatTile(label: "Teams", value: "\(ev.teams.count)", sub: "registered")
             StatTile(label: "Matches played", value: "\(played)", sub: "of \(ev.matches.count) scheduled")
             StatTile(label: "Top seed", value: seeded.map { String($0.teamNumber) } ?? "—", sub: seeded?.team?.name ?? "Not ranked yet")
             StatTile(label: "Strongest (OPR)", value: strongest?.team?.quickStats != nil ? String(strongest!.teamNumber) : "—", sub: strongest?.team?.quickStats.map { "\(strongest?.team?.name ?? "") · \(fmt($0.tot.value))" } ?? "No data yet")
             StatTile(label: "Field avg OPR", value: withOpr.isEmpty ? "—" : fmt(withOpr.reduce(0, +) / Double(withOpr.count)), sub: "\(withOpr.count) of \(ev.teams.count) have played")
-        }
+        } }
     }
 
     @ViewBuilder func teams(_ ev: EventDetail) -> some View {
@@ -122,7 +122,7 @@ struct EventView: View {
                         Image(systemName: a.placement > 1 ? "medal" : "trophy.fill").foregroundStyle(Color.brand)
                         VStack(alignment: .leading) {
                             Text(awardName(a.type) + (a.placement > 1 ? " · \(ordinal(a.placement))" : "")).font(.body.weight(.semibold))
-                            Text("\(a.teamNumber ?? 0) \(ev.team(a.teamNumber ?? 0)?.team?.name ?? "")").font(.caption).foregroundStyle(.secondary)
+                            Text(verbatim: "\(a.teamNumber ?? 0) \(ev.team(a.teamNumber ?? 0)?.team?.name ?? "")").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                     }
