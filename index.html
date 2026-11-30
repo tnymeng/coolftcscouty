@@ -1268,10 +1268,10 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     map._tiles = L.tileLayer(tileUrl(), { maxZoom: 16, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors' }).addTo(map);
     map._labels = L.tileLayer(tileUrl("Reference"), { maxZoom: 16, pane: "shadowPane" }).addTo(map);
     maps.push(map);
-    setTimeout(() => map.invalidateSize(), 50);
+    setTimeout(() => { if (maps.includes(map)) map.invalidateSize(); }, 50);
     return map;
   }
-  function destroyMaps() { while (maps.length) { try { maps.pop().remove(); } catch {} } }
+  function destroyMaps() { while (maps.length) { const m = maps.pop(); try { m.stop(); m.off(); m.remove(); } catch {} } }
   function refreshTiles() { maps.forEach((m) => { m._tiles?.setUrl(tileUrl()); m._labels?.setUrl(tileUrl("Reference")); }); }
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refreshTiles); } catch {}
 
@@ -1373,10 +1373,10 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
       if (my !== mapSeq || !$("#mprog")) return;
       $("#mprog").style.width = (100 * done / total).toFixed(1) + "%";
       status(`Placing cities… ${done}/${total}`);
-      if (layer && !fitted && done >= Math.min(total, 15) && layer.getLayers().length) { map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 9 }); fitted = true; }
+      if (layer && !fitted && done >= Math.min(total, 15) && layer.getLayers().length) { map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 9, animate: false }); fitted = true; }
     }, () => my === mapSeq && location.hash === "#map");
     if (my !== mapSeq || location.hash !== "#map") return;
-    if (layer && layer.getLayers().length) map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 9 });
+    if (layer && layer.getLayers().length) map.fitBounds(layer.getBounds(), { padding: [30, 30], maxZoom: 9, animate: false });
     status(`${placed.toLocaleString()} teams in ${list.filter((c) => c.ll).length.toLocaleString()} cities${unplaced ? ` · ${unplaced} couldn’t be placed` : ""}`);
     setTimeout(() => { const p = $("#mprog"); if (p) p.parentElement.style.visibility = "hidden"; }, 600);
     const top = [...list].sort((a, b) => b.teams.length - a.teams.length || (b.teams[0].opr ?? -1) - (a.teams[0].opr ?? -1)).slice(0, 15);
@@ -1405,7 +1405,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     }
     if (home) L.circleMarker(home, { radius: 10, color: surf, weight: 3, fillColor: acc, fillOpacity: 1 }).bindTooltip(`Home · ${esc(place(t.location))}`, { direction: "top", offset: [0, -8] }).addTo(group);
     if (group.getLayers().length) {
-      if (group.getLayers().length === 1 && home) map.setView(home, 8); else map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 9 });
+      if (group.getLayers().length === 1 && home) map.setView(home, 8, { animate: false }); else map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 9, animate: false });
     }
     const far = home && placedEv.length ? Math.max(...placedEv.map((x) => haversine(home, x.ll))) : 0;
     st(!home && !placedEv.length ? "Couldn’t place this team’s location" : placedEv.length ? `${placedEv.length} event${placedEv.length > 1 ? "s" : ""} · farthest ${Math.round(far).toLocaleString()} km from home` : "No in-person events this season");
@@ -1614,7 +1614,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     }, 5, null, () => my === navSeq && !!$("#ev-map"));
     if (my !== navSeq || !$("#ev-map")) return;
     if (venue) L.circleMarker(venue, { radius: 10, color: surf, weight: 3, fillColor: blue, fillOpacity: 1 }).bindTooltip(esc(ev.name), { direction: "top" }).addTo(group);
-    if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 10 });
+    if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [30, 30], maxZoom: 10, animate: false });
     $("#ev-map-status").textContent = `${placed} of ${rows.length} teams placed`;
   }
 
