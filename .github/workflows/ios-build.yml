@@ -1,0 +1,54 @@
+name: iOS build check
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build for iOS Simulator (no signing)
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild -version | tee build-summary.txt
+          xcodebuild -project ios/PitScout.xcodeproj -target PitScout -sdk iphonesimulator -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
+
+      - name: Publish result to the ci-results branch
+        if: always()
+        run: |
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "outcome: ${{ steps.build.outcome }}"
+            echo
+            grep -E "(error|warning): " build.log | grep -v "^ld: warning" | sed "s#$GITHUB_WORKSPACE/##" | sort -u | head -300 || true
+            echo
+            grep -E "BUILD (SUCCEEDED|FAILED)" build.log || true
+          } >> build-summary.txt
+          git config user.name "ios-build-bot"
+          git config user.email "ios-build-bot@users.noreply.github.com"
+          mkdir -p /tmp/out && cp build-summary.txt /tmp/out/
+          git checkout --orphan ci-results
+          git rm -rf . > /dev/null
+          cp /tmp/out/build-summary.txt .
+          git add build-summary.txt
+          git commit -m "iOS build result for $GITHUB_SHA"
+          git push -f origin ci-results
+
+      - name: Fail if the build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
