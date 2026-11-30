@@ -354,6 +354,54 @@ table.sortable th button:focus-visible { outline: 2px solid var(--accent); }
   .sched .sd { display: flex; gap: 8px; align-items: baseline; } .sched .res { text-align: left; display: flex; gap: 10px; align-items: baseline; }
 }
 
+/* ---------- schedule integration ---------- */
+.sched[data-match], .m[data-match] { cursor: pointer; }
+.sched[data-match]:hover { border-color: var(--line); }
+.sched.next { box-shadow: inset 4px 0 0 var(--good); }
+.sched.mine.next { box-shadow: none; }
+.sched .res .mlink { display: block; margin-top: 2px; }
+.mlink { font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.sched .teamlink.focus { outline: 2px solid var(--fg); border-radius: 4px; padding: 0 3px; }
+.sc-ok { color: var(--good); font-style: normal; font-weight: 700; } .sc-no { color: var(--warn); font-style: normal; }
+.m.up { border-left-color: var(--accent); } .m.up.r { border-left-color: var(--red); } .m.up.b { border-left-color: var(--blue); }
+.nextcard { display: grid; gap: 4px; padding: 14px 16px; border-radius: 10px; text-decoration: none; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--muted); box-shadow: var(--shadow); margin-bottom: 20px; font-size: 14px; }
+.nextcard.red { border-left-color: var(--red); background: linear-gradient(90deg, var(--red-soft), var(--surface) 70%); }
+.nextcard.blue { border-left-color: var(--blue); background: linear-gradient(90deg, var(--blue-soft), var(--surface) 70%); }
+.nextcard .nc-l { font: 700 12px/1 var(--f-display); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.nextcard .nc-top { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.nextcard .nc-top > b { font-size: 26px; }
+.nextcard .nc-go { color: var(--accent); font-weight: 600; font-size: 13px; }
+.tm-matches summary { cursor: pointer; list-style: none; } .tm-matches summary::-webkit-details-marker { display: none; }
+.tm-matches summary h2::after { content: " ▾"; color: var(--muted); }
+.mhead { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.mhead h1 { margin: 0; font: 800 clamp(34px, 7vw, 54px)/1 var(--f-display); }
+.mscore { display: flex; gap: 10px; align-items: baseline; font: 700 clamp(30px, 6vw, 46px)/1 var(--f-mono); }
+.mscore small { font: 500 12px var(--f-body); color: var(--muted); align-self: center; }
+.pbar.big { height: 12px; border-radius: 6px; margin-top: 14px; }
+.pbar-lbl { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; }
+.hints { margin: 14px 0 12px; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.grid-2.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 860px) { .grid-2.even { grid-template-columns: minmax(0, 1fr); } }
+.alli { border-top: 5px solid var(--muted); display: grid; gap: 12px; align-content: start; }
+.alli.red { border-top-color: var(--red); } .alli.blue { border-top-color: var(--blue); }
+.alli h2 { margin-bottom: 0; } .alli.red h2 { color: var(--red); } .alli.blue h2 { color: var(--blue); }
+.alli-score { font: 700 22px/1 var(--f-mono); letter-spacing: 0; }
+.mteam { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--surface-2); display: grid; gap: 8px; min-width: 0; }
+.mteam.me { border-color: var(--accent); background: var(--accent-soft); }
+.mt-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.mt-n { font: 700 20px/1 var(--f-mono) !important; }
+.mt-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.mt-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; font-size: 15px; font-weight: 700; }
+.mt-stats small { display: block; font: 600 10px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.mt-sub { font-size: 12px; color: var(--muted); }
+.mt-pit { display: flex; flex-wrap: wrap; gap: 4px; }
+.mt-pit span { font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
+.mt-note { font-size: 13px; font-style: italic; color: var(--muted); }
+.mt-scout { justify-self: start; height: 32px; font-size: 13px; border-color: var(--warn); color: var(--warn); }
+.mt-est { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); }
+table.bdm td.win { font-weight: 700; color: var(--fg); }
+table.bdm th.rd { color: var(--red); } table.bdm th.bl { color: var(--blue); }
+
 /* ---------- pit mode ---------- */
 .pithead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); gap: 20px; align-items: center; }
 @media (max-width: 720px) { .pithead { grid-template-columns: 1fr; } }
@@ -517,7 +565,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     awards(season:$s){type placement eventCode divisionName}
     events(season:$s){eventCode event{name start end type started ongoing finished location{city state country venue}}
       stats{... on TeamEventStats${s}{rank rp wins losses ties qualMatchesPlayed opr{${F.join(" ")}} avg{${F.join(" ")}} max{totalPointsNp} min{totalPointsNp} dev{totalPointsNp}}}}
-    matches(season:$s){alliance match{id matchNum description eventCode tournamentLevel series hasBeenPlayed
+    matches(season:$s){alliance match{id matchNum description eventCode tournamentLevel series hasBeenPlayed scheduledStartTime
       teams{teamNumber alliance}
       scores{... on MatchScores${s}{red{totalPointsNp} blue{totalPointsNp}}}}}
   }}`;
@@ -566,7 +614,17 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     }
     return { rows: [...best.values()], count, truncated: pages * 50 < count };
   }
-  const loadEvent = (s, code) => gql(eventQuery(s), { s, c: code }).then((d) => d.eventByCode);
+  const loadEvent = (s, code) => gql(eventQuery(s), { s, c: code }).then((d) => { const ev = d.eventByCode; if (ev) ev._season = s; return ev; });
+  // Per-match score breakdown fields for a season (Int and Boolean scalars), read from the API schema.
+  async function matchFields(s) {
+    const k = "mfields:" + s, c = store.get(k, null);
+    if (Array.isArray(c) && c.length) return c;
+    const d = await gql(`query{__type(name:"MatchScores${s}Alliance"){fields{name type{kind name ofType{kind name}}}}}`, {});
+    const f = (d.__type?.fields || []).filter((x) => { const t = x.type.kind === "NON_NULL" ? x.type.ofType : x.type; return t.kind === "SCALAR" && /^(Int|Boolean)$/.test(t.name) && !/^(season|matchId)$/.test(x.name); }).map((x) => x.name);
+    if (f.length) store.set(k, f);
+    return f.length ? f : ["autoPoints", "dcPoints", "totalPointsNp", "totalPoints"];
+  }
+  const matchDetailQuery = (s, F) => `query($s:Int!,$c:String!){eventByCode(season:$s,code:$c){matches{id scores{... on MatchScores${s}{red{${F.join(" ")}} blue{${F.join(" ")}}}}}}}`;
   function dropEventCache(code) { [...cache.keys()].forEach((k) => { if (k.includes(`"c":"${code}"`)) cache.delete(k); }); }
 
   /* ---------------- helpers ---------------- */
@@ -777,7 +835,9 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     }
     const pk = e.target.closest("[data-pick]");
     if (pk) { store.set("pitEvent", { season: +pk.dataset.season, code: pk.dataset.pick, name: pk.dataset.pname }); if (location.hash === "#pit") route(); return; }
-    const t = e.target.closest("[data-team]"); if (t) { e.preventDefault(); go(+t.dataset.team); }
+    const t = e.target.closest("[data-team]"); if (t) { e.preventDefault(); go(+t.dataset.team); return; }
+    const mr = e.target.closest("[data-match]");
+    if (mr && !e.target.closest("a,button,input,select")) location.hash = mr.dataset.match.slice(1);
   });
   $("#mode-scout").onclick = () => { if (isPit()) location.hash = store.get("lastScout", "") || "#"; };
   $("#mode-pit").onclick = () => { if (!isPit()) location.hash = "pit"; };
@@ -794,7 +854,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     q.placeholder = pit ? "Jump to a team at this event — number or name" : "Team number or name — try 19234 or “Knight”";
     const pe = store.get("pitEvent", null);
     $("#subnav").innerHTML = (pit ? PIT_TABS : SCOUT_TABS).map(([h, l]) => {
-      const on = pit ? cur === h || (h === "pit" && cur.startsWith("pit-team")) : h === "" ? cur === "" : cur === h || (h === "events" && cur.startsWith("event-"));
+      const on = pit ? cur === h || (h === "pit" && cur.startsWith("pit-team")) || (h === "pit-schedule" && cur.startsWith("pit-match")) : h === "" ? cur === "" : cur === h || (h === "events" && (cur.startsWith("event-") || cur.startsWith("match-")));
       return `<a href="#${h}" class="${on ? "on" : ""}">${l}</a>`;
     }).join("") + (pit && pe ? `<span class="subnav-ev">${esc(pe.name)} · <a href="#pit-choose">Change event</a></span>` : "");
   }
@@ -809,6 +869,8 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     if ((m = h.match(/^#team-(\d+)$/))) return renderTeam(+m[1]);
     if ((m = h.match(/^#event-([A-Za-z0-9]+)$/))) return renderEvent(m[1].toUpperCase());
     if ((m = h.match(/^#pit-team-(\d+)$/))) return renderPitTeam(+m[1]);
+    if ((m = h.match(/^#pit-match-(\d+)$/))) { const pe = store.get("pitEvent", null); if (!pe) { location.hash = "pit-choose"; return; } return renderMatch(pe.season, pe.code, +m[1], true); }
+    if ((m = h.match(/^#match-(\d{4})-([A-Za-z0-9]+)-(\d+)$/))) return renderMatch(+m[1], m[2].toUpperCase(), +m[3], false);
     switch (h) {
       case "#rankings": return renderRankings();
       case "#events": return renderEvents();
@@ -898,6 +960,18 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     const avg = matches.length ? matches.reduce((s, x) => s + x.mine, 0) / matches.length : null;
     const hi = matches.length ? Math.max(...matches.map((x) => x.mine)) : null;
 
+    // ---- upcoming (scheduled, not yet played) matches ----
+    const upcoming = t.matches.filter((p) => p.match && !p.match.hasBeenPlayed)
+      .map((p) => ({ p, ev: evMap[p.match.eventCode] }))
+      .sort((a, b) => (a.p.match.scheduledStartTime || "").localeCompare(b.p.match.scheduledStartTime || "") || a.p.match.matchNum - b.p.match.matchNum);
+    const upcomingHtml = upcoming.length ? `<section class="panel"><h2>Upcoming matches <span class="chip up">${upcoming.length}</span></h2><div class="matches" style="max-height:none">${upcoming.slice(0, 12).map(({ p, ev }) => {
+      const mm = p.match, partners = mm.teams.filter((x) => x.alliance === p.alliance && x.teamNumber !== t.number).map((x) => x.teamNumber), opps = mm.teams.filter((x) => x.alliance !== p.alliance).map((x) => x.teamNumber);
+      const tl = (arr) => arr.map((k) => `<button class="teamlink" data-team="${k}">${k}</button>`).join(", ");
+      return `<div class="m up ${p.alliance === "Red" ? "r" : "b"}" data-match="#match-${season}-${esc(mm.eventCode)}-${mm.id}"><span class="d">${esc(mm.description)}</span>
+        <span class="teams">${p.alliance} with <b>${tl(partners) || "—"}</b> vs ${tl(opps)}<br><span style="font-size:11px">${esc(ev?.name || mm.eventCode)}${mm.scheduledStartTime ? " · " + esc(timeTxt(mm)) : ""}</span></span>
+        <a class="mlink" href="#match-${season}-${esc(mm.eventCode)}-${mm.id}">Preview ›</a></div>`;
+    }).join("")}</div></section>` : "";
+
     // ---- key numbers ----
     const statEvents = events.filter((e) => e.stats && e.stats.opr);
     const bestEv = statEvents.reduce((b, e) => (!b || e.stats.opr.totalPointsNp > b.stats.opr.totalPointsNp ? e : b), null);
@@ -967,6 +1041,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
         <div class="note-sm">${qs ? `OPR estimates how many points this team adds to its alliance each match, without penalties. Bars show percentile among ${qs.count.toLocaleString()} teams with matches.` : `This team hasn’t played scored matches in ${esc(sName)} yet. Try an earlier season from the menu at the top.`}</div>
       </section>
 
+      ${upcomingHtml}
       <section class="panel">
         <h2>Key numbers · ${esc(sName)}</h2>
         <div class="keys">${keysHtml}</div>
@@ -1073,7 +1148,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
       const log = $("#mlog");
       if (log) log.innerHTML = [...list].reverse().map((x) => {
         const tl = (arr) => arr.map((n) => `<button class="teamlink" data-team="${n}">${n}</button>`).join(", ");
-        return `<div class="m ${x.res}"><span class="d">${esc(x.m.description)}</span>
+        return `<div class="m ${x.res}" data-match="#match-${season}-${esc(x.m.eventCode)}-${x.m.id}" title="Open score breakdown"><span class="d">${esc(x.m.description)}</span>
           <span class="teams">with <b>${tl(x.partners) || "—"}</b> vs ${tl(x.opps)}<br><span style="font-size:11px">${esc(x.ev?.name || x.m.eventCode)}</span></span>
           <span class="sc"><span class="rd">${x.red}</span> – <span class="bl">${x.blue}</span></span></div>`;
       }).join("");
@@ -1092,8 +1167,14 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
   /* ---------------- scoring breakdown ---------------- */
   const FIELD_LABELS = { totalPointsNp: "Total (no penalties)", totalPoints: "Total incl. penalties", autoPoints: "Auto total", dcPoints: "TeleOp total",
     penaltyPointsCommitted: "Penalty points given away", penaltyPointsByOpp: "Penalty points received", majorsCommittedPoints: "Major fouls given (pts)", minorsCommittedPoints: "Minor fouls given (pts)",
-    majorsByOppPoints: "Major fouls received (pts)", minorsByOppPoints: "Minor fouls received (pts)" };
-  const fieldCat = (f) => (/Rp$/.test(f) ? "Ranking points" : /Committed|ByOpp/.test(f) ? "Penalties" : /^total/.test(f) ? "Totals" : /^auto/.test(f) ? "Auto" : /^dc/.test(f) ? "TeleOp" : "Other");
+    majorsByOppPoints: "Major fouls received (pts)", minorsByOppPoints: "Minor fouls received (pts)",
+    minorsCommitted: "Minor fouls committed", majorsCommitted: "Major fouls committed", minorsByOpp: "Minor fouls by opponents", majorsByOpp: "Major fouls by opponents",
+    // BIOBUZZ (2026–27) names from the game manual
+    autoLeavePoints: "LEAVE", autoLeavePointsIndividual: "LEAVE (this robot)", autoParkPoints: "PARK", autoParkPointsIndividual: "PARK (this robot)",
+    autoHiveTips: "HIVE TIPS", autoHivePoints: "HIVE points", dcHiveTips: "HIVE TIPS", dcHivePollenNectar: "Pieces left in CELL", dcHivePoints: "HIVE points (TIPS + CELL)",
+    dcFlowerPoints: "FLOWER points", dcGardenPollenNectar: "Pieces in GARDEN", dcGardenPoints: "GARDEN points", dcParkPoints: "PARK", dcParkPointsIndividual: "PARK (this robot)",
+    tips: "Total HIVE TIPS", swarmRp: "SWARM RP", pollinator1Rp: "POLLINATOR 1 RP", pollinator2Rp: "POLLINATOR 2 RP" };
+  const fieldCat = (f) => (/Rp$/.test(f) ? "Ranking points" : /Committed|ByOpp/.test(f) ? "Penalties" : /^total|^tips$/.test(f) ? "Totals" : /^auto/.test(f) ? "Auto" : /^dc/.test(f) ? "TeleOp" : "Other");
   function fieldLabel(f) {
     if (FIELD_LABELS[f]) return FIELD_LABELS[f];
     let x = f.replace(/^(auto|dc)/, "").replace(/Points/g, "").replace(/Individual$/, " (this robot)").replace(/Rp$/, " RP").replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim();
@@ -1499,35 +1580,217 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
   }
 
   /* ================= SCOUT: EVENT PAGE ================= */
-  function scheduleHtml(ev, me, onlyMine) {
-    const oprOf = new Map(ev.teams.map((p) => [p.teamNumber, p.team?.quickStats?.tot.value ?? null]));
-    let ms = [...ev.matches].sort((a, b) => (LEVEL_ORDER[a.tournamentLevel] ?? 1) - (LEVEL_ORDER[b.tournamentLevel] ?? 1) || a.series - b.series || a.matchNum - b.matchNum);
-    if (onlyMine && me) ms = ms.filter((m) => m.teams.some((t) => t.teamNumber === me));
-    if (!ms.length) return `<div class="empty-state">${ev.matches.length ? `Team ${esc(me)} has no matches at this event yet.` : "The match schedule hasn’t been published yet. It usually appears on the morning of the event."}</div>`;
+  /* ================= MATCH SCHEDULE ================= */
+  const sortMatches = (ms) => [...ms].sort((a, b) => (LEVEL_ORDER[a.tournamentLevel] ?? 1) - (LEVEL_ORDER[b.tournamentLevel] ?? 1) || a.series - b.series || a.matchNum - b.matchNum);
+  const isPlayed = (m) => !!(m.hasBeenPlayed && m.scores?.red);
+  const timeTxt = (m) => (m.scheduledStartTime ? new Date(m.scheduledStartTime).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "");
+  function relTime(m) {
+    if (!m.scheduledStartTime) return "";
+    const min = Math.round((new Date(m.scheduledStartTime) - Date.now()) / 60000);
+    if (min < -2) return "";
+    if (min <= 1) return "now";
+    return min < 90 ? `in ${min} min` : min < 36 * 60 ? `in ${Math.round(min / 60)} h` : "";
+  }
+  const matchHref = (ev, m, pit) => (pit ? `#pit-match-${m.id}` : `#match-${ev._season}-${ev.code}-${m.id}`);
+  function matchModel(ev, m) {
+    if (!ev._opr) ev._opr = new Map(ev.teams.map((p) => [p.teamNumber, p.team?.quickStats?.tot.value ?? null]));
+    const oprOf = ev._opr;
+    const side = (a) => m.teams.filter((t) => t.alliance === a).sort((x, y) => String(x.station).localeCompare(String(y.station))).map((t) => t.teamNumber);
+    const R = side("Red"), B = side("Blue");
+    const known = m.teams.length > 0 && m.teams.every((t) => oprOf.get(t.teamNumber) != null);
+    const sum = (arr) => arr.reduce((a, n) => a + (oprOf.get(n) ?? 0), 0);
+    const pr = sum(R), pb = sum(B), played = isPlayed(m);
+    return { m, R, B, known, pr, pb, p: winProb(pr, pb), played, rs: played ? m.scores.red.totalPointsNp : null, bs: played ? m.scores.blue.totalPointsNp : null, oprOf };
+  }
+  const teamMatches = (ev, n) => sortMatches(ev.matches).filter((m) => m.teams.some((t) => t.teamNumber === n));
+  function nextMatchLine(ev, n) {
+    const ms = teamMatches(ev, n); if (!ms.length) return "";
+    const nx = ms.find((m) => !isPlayed(m));
+    return nx ? `Next: ${nx.description}${timeTxt(nx) ? " · " + timeTxt(nx).replace(/^\w+ /, "") : ""}` : `All ${ms.length} matches played`;
+  }
+  // Big "next match" card for one team (your team, or a team you're scouting).
+  function nextMatchCard(ev, n, pit, title) {
+    const ms = teamMatches(ev, n);
+    if (!ms.length) return ev.matches.length ? "" : `<div class="nextcard none"><span class="nc-l">${esc(title)}</span><span>The match schedule isn’t out yet. It usually appears the morning of the event.</span></div>`;
+    const nx = ms.find((m) => !isPlayed(m));
+    if (!nx) {
+      let w = 0, l = 0, t = 0;
+      ms.forEach((m) => { const x = matchModel(ev, m), red = x.R.includes(n), mine = red ? x.rs : x.bs, opp = red ? x.bs : x.rs; mine > opp ? w++ : mine < opp ? l++ : t++; });
+      return `<div class="nextcard none"><span class="nc-l">${esc(title)}</span><b>All ${ms.length} matches played</b><span class="num">${w}-${l}-${t} at this event</span></div>`;
+    }
+    const x = matchModel(ev, nx), red = x.R.includes(n);
+    const partners = (red ? x.R : x.B).filter((k) => k !== n), opps = red ? x.B : x.R, pWin = red ? x.p : 1 - x.p;
+    const left = ms.filter((m) => !isPlayed(m)).length;
+    return `<a class="nextcard ${red ? "red" : "blue"}" href="${matchHref(ev, nx, pit)}">
+      <span class="nc-l">${esc(title)} · ${left} left</span>
+      <span class="nc-top"><b class="num">${esc(nx.description)}</b><span class="num">${esc(timeTxt(nx))}${relTime(nx) ? ` · <b>${esc(relTime(nx))}</b>` : ""}</span></span>
+      <span>${red ? "Red" : "Blue"} alliance with <b class="num">${partners.join(", ") || "—"}</b> vs <b class="num">${opps.join(", ")}</b></span>
+      ${x.known ? `<span class="num">Predicted ${Math.round(red ? x.pr : x.pb)}–${Math.round(red ? x.pb : x.pr)} · ${Math.round(pWin * 100)}% to win</span>` : ""}
+      <span class="nc-go">Match preview ›</span></a>`;
+  }
+  function scheduleHtml(ev, o = {}) {
+    const { me = null, team = null, pit = false, intro = true } = o;
+    let ms = sortMatches(ev.matches);
+    if (team) ms = ms.filter((m) => m.teams.some((t) => t.teamNumber === team));
+    if (!ms.length) return `<div class="empty-state">${ev.matches.length ? `Team ${esc(team)} has no matches at this event.` : "The match schedule hasn’t been published yet. It usually appears on the morning of the event."}</div>`;
+    const next = ms.find((m) => !isPlayed(m));
     let right = 0, called = 0;
     const rows = ms.map((m) => {
-      const side = (a) => m.teams.filter((t) => t.alliance === a).sort((x, y) => String(x.station).localeCompare(String(y.station)));
-      const R = side("Red"), B = side("Blue");
-      const sum = (arr) => arr.reduce((a, t) => a + (oprOf.get(t.teamNumber) ?? 0), 0);
-      const known = m.teams.length > 0 && m.teams.every((t) => oprOf.get(t.teamNumber) != null);
-      const pr = sum(R), pb = sum(B), p = winProb(pr, pb);
-      const played = m.hasBeenPlayed && m.scores?.red;
+      const x = matchModel(ev, m), href = matchHref(ev, m, pit);
       let verdict = "";
-      if (played && known && pr !== pb && m.scores.red.totalPointsNp !== m.scores.blue.totalPointsNp) {
-        called++; const ok = (pr > pb) === (m.scores.red.totalPointsNp > m.scores.blue.totalPointsNp);
+      if (x.played && x.known && x.pr !== x.pb && x.rs !== x.bs) {
+        called++; const ok = (x.pr > x.pb) === (x.rs > x.bs);
         if (ok) right++; verdict = ok ? `<span class="ok">✓ predicted</span>` : `<span class="miss">upset</span>`;
       }
-      const tl = (t) => `<span><button class="teamlink num ${t.teamNumber === me ? "me" : ""}" data-team="${t.teamNumber}">${t.teamNumber}</button><em>${oprOf.get(t.teamNumber) != null ? fmt(oprOf.get(t.teamNumber), 0) : "?"}</em></span>`;
-      const time = m.scheduledStartTime ? new Date(m.scheduledStartTime).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
-      return `<div class="sched ${me && m.teams.some((t) => t.teamNumber === me) ? "mine" : ""}">
-        <div class="sd num"><b>${esc(m.description)}</b><small>${esc(time)}</small></div>
-        <div class="al red">${R.map(tl).join("")}</div>
-        <div class="vs"><div class="pbar" title="Predicted chance red wins"><i style="width:${known ? (p * 100).toFixed(0) : 50}%"></i></div><small class="num">${known ? `${Math.round(pr)} – ${Math.round(pb)} · red ${Math.round(p * 100)}%` : "Not enough data"}</small></div>
-        <div class="al blue">${B.map(tl).join("")}</div>
-        <div class="res num">${played ? `<b><span class="rd">${m.scores.red.totalPointsNp}</span>–<span class="bl">${m.scores.blue.totalPointsNp}</span></b>${verdict}` : `<span class="muted">Not played</span>`}</div></div>`;
+      const tl = (n) => {
+        const scouted = pit && pitData(n, ev._season)?.done;
+        return `<span><button class="teamlink num ${n === me ? "me" : ""} ${n === team && n !== me ? "focus" : ""}" data-team="${n}">${n}</button><em>${x.oprOf.get(n) != null ? fmt(x.oprOf.get(n), 0) : "?"}${pit ? (scouted ? ` <i class="sc-ok" title="Pit-scouted">✓</i>` : ` <i class="sc-no" title="Not pit-scouted yet">•</i>`) : ""}</em></span>`;
+      };
+      return `<div class="sched ${me && m.teams.some((t) => t.teamNumber === me) ? "mine" : ""} ${m === next ? "next" : ""}" data-match="${href}">
+        <div class="sd num"><b>${esc(m.description)}</b><small>${esc(timeTxt(m))}${m === next && relTime(m) ? ` · ${esc(relTime(m))}` : ""}</small></div>
+        <div class="al red">${x.R.map(tl).join("")}</div>
+        <div class="vs"><div class="pbar" title="Predicted chance red wins"><i style="width:${x.known ? (x.p * 100).toFixed(0) : 50}%"></i></div><small class="num">${x.known ? `${Math.round(x.pr)} – ${Math.round(x.pb)} · red ${Math.round(x.p * 100)}%` : "Not enough data"}</small></div>
+        <div class="al blue">${x.B.map(tl).join("")}</div>
+        <div class="res num">${x.played ? `<b><span class="rd">${x.rs}</span>–<span class="bl">${x.bs}</span></b>${verdict}` : m === next ? `<span class="chip up">Up next</span>` : `<span class="muted">Not played</span>`}<a class="mlink" href="${href}">${x.played ? "Details" : "Preview"} ›</a></div></div>`;
     }).join("");
-    return `<p class="note-sm" style="margin:0 0 10px">Predicted scores add up each alliance’s season OPR (the small number under each team).${called ? ` So far the predictions picked the winner in <b>${right} of ${called}</b> played matches (${Math.round(100 * right / called)}%).` : ""}</p>${rows}`;
+    const head = intro ? `<p class="note-sm" style="margin:0 0 10px">Predicted scores add up each alliance’s season OPR (small number under each team)${pit ? "; ✓ = you’ve pit-scouted them" : ""}. Tap a match for the preview or score breakdown.${called ? ` Predictions picked the winner in <b>${right} of ${called}</b> played matches (${Math.round(100 * right / called)}%).` : ""}</p>` : "";
+    return head + rows;
   }
+  // While an event is live, re-fetch every minute and hand the fresh event to redraw().
+  function liveRefresh(ev, redraw, statusEl) {
+    if (evStatus(ev) !== "live") return;
+    const my = navSeq, s = ev._season, code = ev.code;
+    if (statusEl) statusEl.textContent = "Live · updates every minute";
+    const tick = async () => {
+      if (my !== navSeq) return;
+      dropEventCache(code);
+      try { const fresh = await loadEvent(s, code); if (my !== navSeq) return; if (fresh) { redraw(fresh); if (statusEl) statusEl.textContent = "Live · updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } } catch {}
+      setTimeout(tick, 60000);
+    };
+    setTimeout(tick, 60000);
+  }
+
+  /* ================= MATCH PAGE (preview + breakdown) ================= */
+  function pitFacts(n, s) {
+    const d = pitData(n, s); if (!d) return [];
+    const f = [];
+    if (s === 2026) {
+      if (d.launcher) f.push(d.launcher);
+      if (d.tips != null) f.push(`${d.tips} TIPS/match`);
+      if (d.auto) f.push("Auto: " + d.auto);
+      if (d.flower?.length) f.push("FLOWER: " + d.flower.join(", "));
+      if (d.park) f.push("Parks: " + d.park.toLowerCase());
+    } else {
+      if (d.drive) f.push(d.drive);
+      if (d.auto) f.push("Auto: " + d.auto);
+      if (d.endgame) f.push("Endgame: " + d.endgame);
+    }
+    if (d.reliability && d.reliability !== "Solid") f.push(d.reliability);
+    return f;
+  }
+  // BIOBUZZ alliance estimates from pit answers (only when every robot has an answer).
+  function bioEstimate(nums, s) {
+    if (s !== 2026) return null;
+    const ds = nums.map((n) => pitData(n, s));
+    const tips = ds.every((d) => d && d.tips != null) ? ds.reduce((a, d) => a + d.tips, 0) : null;
+    const autoPts = { "None": 0, "LEAVE only": 3, "LEAVE + PARK": 8, "Launches 4 preloads": 3, "Preloads + collects more": 3 };
+    const parkPts = { "Every match": 5, "Usually": 5, "Rarely": 0 };
+    const swarm = ds.every((d) => d && d.auto && d.park) ? ds.reduce((a, d) => a + (autoPts[d.auto] ?? 0) + (parkPts[d.park] ?? 0), 0) : null;
+    return { tips, swarm };
+  }
+  async function renderMatch(s, code, id, pit) {
+    const my = navSeq;
+    app.innerHTML = `<div class="skel" style="height:140px"></div><div class="skel" style="height:520px"></div>`;
+    let ev, MF;
+    try { [ev, MF] = await Promise.all([loadEvent(s, code), matchFields(s)]); } catch (e) {
+      if (my !== navSeq) return;
+      app.innerHTML = `<section class="panel err"><h2>Couldn’t load this match</h2><p>${esc(e.message)}</p><button class="btn" id="retry">Try again</button></section>`;
+      $("#retry").onclick = () => renderMatch(s, code, id, pit); return;
+    }
+    if (my !== navSeq) return;
+    const m = ev?.matches.find((x) => x.id === id);
+    if (!m) { app.innerHTML = `<section class="panel err"><h2>Match not found</h2><p>The schedule may have changed. <a href="${pit ? "#pit-schedule" : "#event-" + esc(code)}">Back to the schedule</a>.</p></section>`; return; }
+    let detail = null;
+    if (isPlayed(m)) { try { detail = (await gql(matchDetailQuery(s, MF), { s, c: code })).eventByCode.matches.find((x) => x.id === id)?.scores; } catch {} }
+    if (my !== navSeq) return;
+    document.title = `${m.description} · ${ev.name}`;
+    const all = sortMatches(ev.matches), i = all.indexOf(m), prev = all[i - 1], next = all[i + 1];
+    const x = matchModel(ev, m), me = myTeamNum();
+    const info = new Map(ev.teams.map((p) => [p.teamNumber, p]));
+    const myColor = me && x.R.includes(me) ? "red" : me && x.B.includes(me) ? "blue" : null;
+
+    const teamCard = (n) => {
+      const p = info.get(n), q = p?.team?.quickStats, st = p?.stats, d = pitData(n, s), facts = pitFacts(n, s), tags = tagsOf(n), note = store.get("note:" + n, {}).text;
+      const nm = q?.count;
+      return `<div class="mteam ${n === me ? "me" : ""}">
+        <div class="mt-top"><button class="teamlink num mt-n" data-team="${n}">${n}</button><span class="mt-name">${esc(p?.team?.name || "")}${n === me ? " (you)" : ""}</span>${d?.rating ? `<span class="stars-sm">${"★".repeat(d.rating)}</span>` : ""}</div>
+        <div class="mt-stats num"><span><small>OPR</small>${q ? fmt(q.tot.value) : "—"}</span><span><small>Auto</small>${q ? fmt(q.auto.value) : "—"}</span><span><small>TeleOp</small>${q ? fmt(q.dc.value) : "—"}</span><span><small>End</small>${q ? fmt(q.eg.value) : "—"}</span><span><small>Rank</small>${st ? "#" + st.rank : "—"}</span></div>
+        ${q ? `<div class="mt-sub">#${q.tot.rank.toLocaleString()} of ${nm.toLocaleString()} worldwide${st ? ` · ${st.wins}-${st.losses}-${st.ties} here` : ""}</div>` : ""}
+        ${facts.length ? `<div class="mt-pit">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div>` : pit ? `<a class="btn mt-scout" href="#pit-team-${n}">Not pit-scouted · scout now</a>` : ""}
+        ${tags.length ? `<div class="mt-sub tagline">${esc(tags.join(" · "))}</div>` : ""}
+        ${note ? `<div class="mt-note">“${esc(note.length > 140 ? note.slice(0, 140) + "…" : note)}”</div>` : ""}
+      </div>`;
+    };
+    const allianceBlock = (color, nums) => {
+      const est = bioEstimate(nums, s), pred = color === "red" ? x.pr : x.pb, act = color === "red" ? x.rs : x.bs;
+      const won = x.played && (color === "red" ? x.rs > x.bs : x.bs > x.rs);
+      return `<section class="panel alli ${color}">
+        <h2><span>${color === "red" ? "Red" : "Blue"} alliance${myColor === color ? " · you" : ""}</span><span class="num alli-score">${x.played ? `${act}${won ? " ✓" : ""}` : x.known ? `~${Math.round(pred)}` : ""}</span></h2>
+        ${nums.map(teamCard).join("")}
+        ${est && (est.tips != null || est.swarm != null) ? `<div class="mt-est">From your pit answers: ${est.tips != null ? `<b>~${est.tips} TIPS</b> (POLLINATOR 1 needs 4, 2 needs 7)` : ""}${est.tips != null && est.swarm != null ? " · " : ""}${est.swarm != null ? `<b>~${est.swarm}</b> LEAVE + PARK pts (SWARM needs 16)` : ""}</div>` : ""}
+      </section>`;
+    };
+
+    // Strategy notes
+    const hints = [];
+    if (!x.played) {
+      if (x.known) { const fav = x.pr >= x.pb ? "Red" : "Blue"; hints.push(`${fav} is favored: predicted ${Math.round(x.pr)}–${Math.round(x.pb)} (${Math.round(Math.max(x.p, 1 - x.p) * 100)}% win chance).`); }
+      if (myColor) {
+        const mine = myColor === "red" ? x.R : x.B, opps = myColor === "red" ? x.B : x.R;
+        const threat = opps.map((n) => [n, x.oprOf.get(n)]).filter((v) => v[1] != null).sort((a, b) => b[1] - a[1])[0];
+        if (threat) hints.push(`Biggest threat: <b>${threat[0]}</b> (OPR ${fmt(threat[1])}${pitData(threat[0], s)?.tips != null ? `, ~${pitData(threat[0], s).tips} TIPS/match` : ""}).`);
+        if (pit) { const un = [...mine, ...opps].filter((n) => n !== me && !pitData(n, s)?.done); if (un.length) hints.push(`Not pit-scouted yet: ${un.map((n) => `<a href="#pit-team-${n}">${n}</a>`).join(", ")}. Visit their pits before this match.`); }
+        if (s === 2026) {
+          const est = bioEstimate(mine, s);
+          if (est?.tips != null) hints.push(est.tips >= 7 ? `Your alliance averages ~${est.tips} TIPS: POLLINATOR 2 is realistic.` : est.tips >= 4 ? `Your alliance averages ~${est.tips} TIPS: POLLINATOR 1 is likely, POLLINATOR 2 needs ${7 - est.tips} more.` : `Your alliance averages ~${est.tips} TIPS: ${4 - est.tips} short of POLLINATOR 1. Prioritise feeding the best launcher.`);
+          if (est?.swarm != null) hints.push(est.swarm >= 16 ? `SWARM looks safe (~${est.swarm} LEAVE + PARK pts). Don’t forget the end-of-match PARK.` : `SWARM is at risk (~${est.swarm} of 16 LEAVE + PARK pts). Both robots should LEAVE and PARK in auto and PARK at the end.`);
+          const flowerOpp = opps.filter((n) => (pitData(n, s)?.flower || []).some((f) => /Tops FLOWERS|bottom NECTAR/.test(f)));
+          if (flowerOpp.length) hints.push(`Opponent ${flowerOpp.join(", ")} plays FLOWERS. After 1:00, plan who places your last NECTAR on top.`);
+        }
+      }
+    } else if (x.known && x.pr !== x.pb && x.rs !== x.bs) {
+      hints.push((x.pr > x.pb) === (x.rs > x.bs) ? `Prediction was right: ${x.pr > x.pb ? "Red" : "Blue"} was favored and won.` : `Upset: ${x.pr > x.pb ? "Red" : "Blue"} was favored (${Math.round(x.pr)}–${Math.round(x.pb)}) but lost.`);
+    }
+
+    // Played: score breakdown
+    let bd = "";
+    if (detail?.red) {
+      const skip = /^(autoLeave\d|autoParkPoints\d|dcParkPoints\d|eventCode|alliance)$/;
+      const fields = MF.filter((f) => !skip.test(f) && (detail.red[f] != null || detail.blue[f] != null));
+      const cats = ["Totals", "Auto", "TeleOp", "Ranking points", "Penalties", "Other"];
+      const val = (v) => (v === true ? "✓" : v === false ? "–" : v ?? "—");
+      bd = `<section class="panel"><h2>Score breakdown</h2><div class="table-box"><table class="bdm"><thead><tr><th></th><th class="r rd">Red</th><th class="r bl">Blue</th></tr></thead><tbody>${cats.map((c) => {
+        const fs = fields.filter((f) => fieldCat(f) === c || (c === "Other" && fieldCat(f) === "Other"));
+        if (!fs.length) return "";
+        return `<tr class="bd-cat"><td colspan="3">${c}</td></tr>` + fs.map((f) => { const r = detail.red[f], b = detail.blue[f]; return `<tr><td>${esc(fieldLabel(f))}</td><td class="r num ${typeof r === "number" && r > b ? "win" : ""}">${val(r)}</td><td class="r num ${typeof b === "number" && b > r ? "win" : ""}">${val(b)}</td></tr>`; }).join("");
+      }).join("")}</tbody></table></div></section>`;
+    }
+    const back = pit ? `#pit-schedule` : `#event-${ev.code}`;
+    app.innerHTML = `
+      <section class="panel">
+        <div class="donebar" style="margin-bottom:12px"><a class="btn" href="${back}">← Schedule</a>
+          <span style="display:flex;gap:8px">${prev ? `<a class="btn" href="${matchHref(ev, prev, pit)}">‹ ${esc(prev.description)}</a>` : ""}${next ? `<a class="btn" href="${matchHref(ev, next, pit)}">${esc(next.description)} ›</a>` : ""}</span></div>
+        <div class="mhead"><div><h1 class="num">${esc(m.description)}</h1><div class="meta"><span>${esc(ev.name)}</span><span class="num">${esc(timeTxt(m))}${!x.played && relTime(m) ? " · " + esc(relTime(m)) : ""}</span>${x.played ? `<span class="chip">Final</span>` : `<span class="chip up">Upcoming</span>`}</div></div>
+          <div class="mscore num">${x.played ? `<span class="rd">${x.rs}</span><span class="muted">–</span><span class="bl">${x.bs}</span>` : x.known ? `<span class="rd">${Math.round(x.pr)}</span><span class="muted">–</span><span class="bl">${Math.round(x.pb)}</span><small>predicted</small>` : `<small>Not enough data to predict</small>`}</div></div>
+        ${x.known && !x.played ? `<div class="pbar big" title="Predicted chance red wins"><i style="width:${(x.p * 100).toFixed(0)}%"></i></div><div class="pbar-lbl num"><span class="rd">Red ${Math.round(x.p * 100)}%</span><span class="bl">Blue ${Math.round((1 - x.p) * 100)}%</span></div>` : ""}
+        ${hints.length ? `<ul class="hints">${hints.map((h) => `<li>${h}</li>`).join("")}</ul>` : ""}
+        ${ev.liveStreamURL && /^https:\/\//.test(ev.liveStreamURL) && !x.played ? `<a class="btn" href="${esc(ev.liveStreamURL)}" target="_blank" rel="noopener">Watch livestream ↗</a>` : ""}
+      </section>
+      <div class="grid-2 even">${allianceBlock("red", x.R)}${allianceBlock("blue", x.B)}</div>
+      ${bd}`;
+  }
+
+  /* ================= SCOUT: EVENT PAGE ================= */
   const evTeamSort = {};
   function eventTeamsTable(box, ev, rowsAll, filterEl) {
     const anyRank = rowsAll.some((r) => r.rank);
@@ -1593,7 +1856,11 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
         body.innerHTML = `<div class="map-tools"><input class="inp" id="et-filter" type="search" placeholder="Filter teams" aria-label="Filter teams"></div><div class="table-box" id="et-box"></div>`;
         eventTeamsTable($("#et-box"), ev, rows, $("#et-filter"));
       } else if (tab === "matches") {
-        body.innerHTML = scheduleHtml(ev, store.get("myTeam", null), false);
+        body.innerHTML = `<div class="map-tools"><input class="inp" id="em-team" inputmode="numeric" placeholder="Show one team’s matches (team number)" aria-label="Filter by team" style="max-width:320px"><span class="map-status" id="em-live"></span></div><div id="em-list"></div>`;
+        let cur = ev;
+        const drawM = () => { const n = parseInt($("#em-team").value, 10); $("#em-list").innerHTML = scheduleHtml(cur, { me: store.get("myTeam", null), team: n > 0 ? n : null }); };
+        $("#em-team").addEventListener("input", drawM); drawM();
+        liveRefresh(ev, (fresh) => { cur = fresh; if ($("#em-list")) drawM(); }, $("#em-live"));
       } else if (tab === "awards") {
         const nm = new Map(rows.map((r) => [r.n, r.name]));
         body.innerHTML = ev.awards.length ? `<div class="awards">${ev.awards.filter((a) => a.teamNumber).sort((a, b) => a.type.localeCompare(b.type) || a.placement - b.placement).map((a) => `<div class="award"><div class="medal">${a.placement > 1 ? esc(ordinal(a.placement)) : "★"}</div><div><div class="a1">${esc(awardName(a.type))}${a.placement > 1 ? ` · ${esc(ordinal(a.placement))}` : ""}</div><div class="a2"><button class="teamlink num" data-team="${a.teamNumber}">${a.teamNumber}</button> ${esc(nm.get(a.teamNumber) || "")}</div></div></div>`).join("")}</div>` : `<div class="empty-state">No awards posted yet.</div>`;
@@ -1736,7 +2003,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
     $("#my-team").addEventListener("change", (e) => { const v = parseInt(e.target.value, 10); store.set("myTeam", v > 0 ? v : null); route(); });
     $("#refresh").onclick = () => { dropEventCache(ev.code); route(); };
     const body = $("#pit-body");
-    if (tab === "pit") pitTeamsTab(body, ev, rows, pe);
+    if (tab === "pit") { if (me) body.insertAdjacentHTML("beforebegin", `<div>${nextMatchCard(ev, me, true, "Your next match")}</div>`); pitTeamsTab(body, ev, rows, pe); }
     else if (tab === "pit-schedule") pitScheduleTab(body, ev, me);
     else if (tab === "pit-picks") pitPicksTab(body, ev, rows, pe, me);
     else if (tab === "pit-data") pitDataTab(body, ev, rows, pe);
@@ -1808,6 +2075,7 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
         <span class="nm">${esc(r.name)}</span>
         <span class="sub">${r.sOpr != null ? `OPR ${fmt(r.sOpr)} · #${r.wRank.toLocaleString()} world` : "No OPR yet this season"}</span>
         ${r.rank ? `<span class="sub">Rank #${r.rank} here · ${esc(r.rec)}</span>` : ""}
+        ${nextMatchLine(ev, r.n) ? `<span class="sub num">${esc(nextMatchLine(ev, r.n))}</span>` : ""}
         ${r.d?.rating ? `<span class="stars-sm" aria-label="${r.d.rating} of 5">${"★".repeat(r.d.rating)}${"☆".repeat(5 - r.d.rating)}</span>` : ""}
         ${tagsOf(r.n).length ? `<span class="sub tagline">${esc(tagsOf(r.n).join(" · "))}</span>` : ""}
       </button>`).join("") || `<div class="empty-state">No teams match.</div>`;
@@ -1820,12 +2088,17 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
   }
 
   function pitScheduleTab(body, ev, me) {
-    let only = !!me && store.get("pitOnlyMine", true);
-    body.innerHTML = `<section class="panel"><h2>Match schedule <span class="seg" id="ps-f"><button type="button" data-v="all">All matches</button><button type="button" data-v="mine" ${me ? "" : `disabled title="Enter your team number above" style="opacity:.45"`}>${me ? "Team " + esc(me) : "My team"}</button></span></h2><div id="ps-list"></div></section>`;
+    let only = !!me && store.get("pitOnlyMine", true), cur = ev;
+    body.innerHTML = `${me ? `<div id="ps-next"></div>` : ""}<section class="panel"><h2>Match schedule <span class="seg" id="ps-f"><button type="button" data-v="all">All matches</button><button type="button" data-v="mine" ${me ? "" : `disabled title="Enter your team number above" style="opacity:.45"`}>${me ? "Team " + esc(me) : "My team"}</button></span></h2>
+      <div class="map-tools"><input class="inp" id="ps-team" inputmode="numeric" placeholder="Or any team’s matches (team number)" style="max-width:300px"><span class="map-status" id="ps-live"></span></div><div id="ps-list"></div></section>`;
     const draw = () => {
       [...$("#ps-f").children].forEach((b) => b.classList.toggle("on", (b.dataset.v === "mine") === only));
-      $("#ps-list").innerHTML = scheduleHtml(ev, me, only);
+      const n = parseInt($("#ps-team").value, 10);
+      if ($("#ps-next")) $("#ps-next").innerHTML = nextMatchCard(cur, me, true, "Your next match");
+      $("#ps-list").innerHTML = scheduleHtml(cur, { me, pit: true, team: n > 0 ? n : only ? me : null });
     };
+    $("#ps-team").addEventListener("input", draw);
+    liveRefresh(ev, (fresh) => { cur = fresh; if ($("#ps-list")) draw(); }, $("#ps-live"));
     $("#ps-f").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b || b.disabled) return; only = b.dataset.v === "mine"; store.set("pitOnlyMine", only); draw(); };
     draw();
   }
@@ -1972,6 +2245,8 @@ kbd { font: 600 11px var(--f-mono); border: 1px solid var(--line); border-bottom
           ${tile("Here", es ? "#" + es.rank : "—", es ? `${es.wins}-${es.losses}-${es.ties} · OPR ${fmt(es.opr?.totalPointsNp)}` : "Not ranked yet")}
         </div>
       </section>
+      ${ev && p ? `${nextMatchCard(ev, n, true, `Team ${n}’s next match`)}
+      <details class="panel tm-matches"><summary><h2 style="display:inline">Team ${n}’s matches here <span class="chip">${teamMatches(ev, n).length}</span></h2></summary><div style="margin-top:12px">${scheduleHtml(ev, { me: myTeamNum(), team: n, pit: true, intro: false })}</div></details>` : ""}
       <section class="panel">
         <h2>Pit scouting <span class="saved num" id="pit-saved">${data.updated ? "Last edited " + new Date(data.updated).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "Not started"}</span></h2>
         <div class="pf" id="pf"></div>
